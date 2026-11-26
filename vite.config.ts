@@ -1,4 +1,4 @@
-﻿import { defineConfig } from 'vitest/config';
+import { defineConfig } from 'vitest/config';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
 
@@ -10,9 +10,9 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       manifest: {
-        name: 'Cloud Visual Academy',
-        short_name: 'Cloud Academy',
-        description: 'Free, visual and interactive AWS certification prep.',
+        name: 'Grokpath',
+        short_name: 'Grokpath',
+        description: 'Grok tech by doing: visual, interactive lessons on cloud, software engineering and AI.',
         start_url: '.',
         scope: '.',
         display: 'standalone',

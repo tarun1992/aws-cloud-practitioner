@@ -1,13 +1,13 @@
 import { Link } from 'react-router-dom';
 import { LinearProgress } from '@mui/material';
 import { useCert } from './cert';
-import { certifications, plannedCertifications } from './certifications';
-import { concepts, services } from './data/bank';
-import { comparisons } from './data/comparisons';
+import { certificationById, certifications, plannedCertifications } from './certifications';
+import { comparisons, concepts, services } from './data/bank';
 import { CityPreview } from './MemoryCity';
 import { paths } from './paths';
 import { daysUntil, isMastered, stats, studyOrder, weaknesses } from './progress';
 import { site } from './site';
+import { tutorials } from './tutorials';
 import { useProgress } from './store';
 import { Go, Icon, PageTitle } from './ui';
 
@@ -17,9 +17,9 @@ export function Home() {
   return <div className="stack dashboard">
     <section className="hero" aria-labelledby="home-title">
       <div className="hero-copy"><span className="hero-kicker"><Icon name="city" size={16} /> FREE · NO SIGN-UP · INTERACTIVE</span>
-        <h1 id="home-title" className="hero-title">Learn AWS visually.<br />Pass your certification.</h1>
-        <p>{site.name} turns AWS services into pictures, stories and hands-on simulations. Study, practise and take mock exams for free, right in your browser.</p>
-        <div className="actions"><Go to={paths.cert(certifications[0].id)} primary>Start {certifications[0].shortName}</Go><Go to={paths.memoryCity}>Explore Memory City</Go></div>
+        <h1 id="home-title" className="hero-title">Grok tech<br />by doing.</h1>
+        <p>{site.tagline} Pictures, stories and hands-on simulations instead of walls of text. Learn for free, right in your browser.</p>
+        <div className="actions"><Go to={paths.tutorial(tutorials[0].slug)} primary>Play {tutorials[0].title}</Go><Go to={paths.certifications}>Browse certifications</Go></div>
       </div>
       <div className="hero-art" aria-hidden="true"><CityPreview /></div>
     </section>
@@ -27,6 +27,15 @@ export function Home() {
     <section className="stack" aria-labelledby="certs-title">
       <div><p className="eyebrow">CERTIFICATION STUDY GUIDES</p><h2 id="certs-title">Choose your certification</h2></div>
       <CertificationCards />
+    </section>
+
+    <section className="stack" aria-labelledby="tutorials-title">
+      <div><p className="eyebrow">INTERACTIVE TUTORIALS</p><h2 id="tutorials-title">Learn by doing, not by scrolling</h2>
+        <p className="muted">Story-driven chapters where you sort, slide, order and switch your way to understanding, and earn badges along the way.</p></div>
+      <div className="card-grid">{tutorials.map((t) => <Link key={t.slug} to={paths.tutorial(t.slug)} className="panel entry-card">
+        <span className="tutorial-emoji" aria-hidden="true">{t.chapters.map((c) => c.emoji).join(' ')}</span>
+        <h3>{t.title}</h3><p className="muted">{t.description}</p><small>{t.chapters.length} chapters · {certificationById.get(t.certId)?.code}</small>
+      </Link>)}</div>
     </section>
 
     <section className="stack" aria-labelledby="kb-title">
@@ -49,6 +58,17 @@ export function Home() {
       <h2 id="popular-title">Popular comparisons</h2>
       <ul className="link-list">{featured.map((lab) => <li key={lab.id}><Link to={paths.compare(lab.id)}>{lab.title}</Link></li>)}</ul>
       <div><Go to={paths.compare()}>All comparisons</Go></div>
+    </section>
+
+    <section className="panel stack" aria-labelledby="roadmap-title">
+      <h2 id="roadmap-title">Coming to Grokpath</h2>
+      <p className="muted">Grokpath is growing beyond certifications. Next up, in the same visual, hands-on style:</p>
+      <ul className="link-list">
+        <li>Agentic AI deep dives: build and evaluate agents, MCP and multi-agent patterns</li>
+        <li>Software engineering: system design, testing and architecture, visually explained</li>
+        <li>Research digests: important AI papers turned into interactive explainers</li>
+        <li>More AWS certifications: Solutions Architect and Developer Associate</li>
+      </ul>
     </section>
 
     <section className="split" aria-label="How it works">
@@ -106,6 +126,10 @@ export function CertDashboard() {
       <p className="muted">{cert.summary}</p></div>
       <Link to={to('planner')} className="countdown panel"><Icon name="calendar" /><div><strong>{days > 0 ? `${days} day${days === 1 ? '' : 's'} to go` : days === 0 ? 'Exam day' : 'Exam date passed'}</strong><small>{examDate}</small></div></Link>
     </header>
+    {(cert.tutorials ?? []).flatMap((slug) => tutorials.filter((t) => t.slug === slug)).map((t) => <Link key={t.slug} to={paths.tutorial(t.slug)} className="panel featured-tutorial">
+      <span className="tutorial-emoji" aria-hidden="true">{t.chapters.map((c) => c.emoji).join(' ')}</span>
+      <div><p className="eyebrow">NEW · INTERACTIVE TUTORIAL</p><h2>{t.title}</h2><p className="muted">{t.description}</p></div>
+    </Link>)}
     <section className="panel stack" aria-labelledby="exam-facts">
       <h2 id="exam-facts">About the {cert.code} exam</h2>
       <dl className="facts">

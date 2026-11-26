@@ -1,7 +1,8 @@
 import type { MockBlueprint } from '../data/bank';
 import type { Domain, Entry, Question } from '../data/schema';
 
-export type ExamDomain = { id: Domain; title: string; weight: number; glyph: string; summary: string };
+export type TaskStatement = { id: string; title: string };
+export type ExamDomain = { id: Domain; title: string; weight: number; glyph: string; summary: string; tasks: TaskStatement[] };
 
 /** A study link: paths starting with "/" are site-wide, anything else is relative to the certification hub. */
 export type StudyLink = [label: string, path: string];
@@ -28,6 +29,10 @@ export type Certification = {
   /** Lessons and questions mapped to this certification's task outline. */
   entries: Entry[];
   questions: Question[];
+  /** Learning-game modes that don't fit this exam (e.g. CLF-specific architecture builds). */
+  excludedGames?: string[];
+  /** Interactive tutorials (by slug) featured on this certification's hub. */
+  tutorials?: string[];
 };
 
 /** A certification on the roadmap: listed on the home page, without a hub yet. */

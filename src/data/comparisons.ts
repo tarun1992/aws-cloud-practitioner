@@ -1,6 +1,6 @@
 import { authored } from './schema';
 
-type Comparison = {
+export type Comparison = {
   id: string;
   title: string;
   choices: string[];
@@ -9,7 +9,17 @@ type Comparison = {
   mnemonic: string;
 };
 
-const labs: (Comparison & { questions: string })[] = [
+export type LabSource = Comparison & { questions: string };
+
+/** Splits authored labs into comparison pages and their practice questions (ids: <lab id>-<n>). */
+export function defineLabs(sources: LabSource[]) {
+  return {
+    comparisons: sources.map(({ id, title, choices, visual, decision, mnemonic }): Comparison => ({ id, title, choices, visual, decision, mnemonic })),
+    questions: sources.flatMap(({ id, questions }) => authored(id, questions)),
+  };
+}
+
+const labs: LabSource[] = [
   {
     id: 'lab-ec2-lambda-fargate',
     title: 'Amazon EC2 vs AWS Lambda vs AWS Fargate',
@@ -416,8 +426,5 @@ const labs: (Comparison & { questions: string })[] = [
   },
 ];
 
-export const comparisons: Comparison[] = labs.map(({ id, title, choices, visual, decision, mnemonic }) => (
-  { id, title, choices, visual, decision, mnemonic }
-));
-
-export const comparisonQuestions = labs.flatMap(({ id, questions }) => authored(id, questions));
+/** CLF-C02 comparison labs. */
+export const { comparisons: clfComparisons, questions: comparisonQuestions } = defineLabs(labs);

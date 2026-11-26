@@ -1,4 +1,4 @@
-﻿import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Alert, Button, MenuItem, TextField } from '@mui/material';
 import { Link } from 'react-router-dom';
 import { CertContext, useCert } from './cert';
@@ -145,7 +145,7 @@ export function Settings() {
   const fileInput = useRef<HTMLInputElement>(null);
   function download() {
     const url = URL.createObjectURL(new Blob([JSON.stringify(stored, null, 2)], { type: 'application/json' }));
-    const anchor = Object.assign(document.createElement('a'), { href: url, download: 'cloud-visual-academy-progress.json' });
+    const anchor = Object.assign(document.createElement('a'), { href: url, download: 'grokpath-progress.json' });
     anchor.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1000);
   }

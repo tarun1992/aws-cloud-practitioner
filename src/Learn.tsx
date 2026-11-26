@@ -1,9 +1,9 @@
-﻿import { useState } from 'react';
+import { useState } from 'react';
 import { Accordion, AccordionDetails, AccordionSummary, Button, MenuItem, TextField } from '@mui/material';
 import { Link, useParams } from 'react-router-dom';
 import { useCert } from './cert';
-import { byId, concepts, services } from './data/bank';
-import { comparisons } from './data/comparisons';
+import { certificationForLab, examMappings } from './certifications';
+import { byId, comparisons, concepts, services } from './data/bank';
 import type { Entry } from './data/schema';
 import { comparisonBySlug, paths } from './paths';
 import { useProgress } from './store';
@@ -57,7 +57,7 @@ export function Catalogue({ domainOnly = false, kind = 'service' }: { domainOnly
     </div>
     {!filtered.length && <Empty>No matches. Try a broader keyword or another category.</Empty>}
     {groups.map((task) => <section key={task}>
-      {task && <h2><a href={cert.taskUrl(task)} target="_blank" rel="noreferrer">Task {task} <span aria-hidden="true">↗</span></a></h2>}
+      {task && <h2><a href={cert.taskUrl(task)} target="_blank" rel="noreferrer">Task {task}{domain?.tasks.find((t) => t.id === task) ? `: ${domain.tasks.find((t) => t.id === task)!.title}` : ''} <span aria-hidden="true">↗</span></a></h2>}
       <div className="card-grid">{filtered.filter((entry) => !task || entry.task === task).map((entry) => <EntryCard key={entry.id} entry={entry} />)}</div>
     </section>)}
   </div>;
@@ -66,10 +66,12 @@ export function Catalogue({ domainOnly = false, kind = 'service' }: { domainOnly
 export function Lesson() {
   const { id = '' } = useParams();
   const { progress, update } = useProgress();
-  const { cert, to, domain } = useCert();
+  const { cert } = useCert();
   const entry = byId.get(id);
   if (!entry) return <Empty>Lesson not found. <Go to={paths.services}>Browse services</Go></Empty>;
-  const examDomain = domain(entry.domain);
+  const exams = examMappings(id);
+  // Practice links go to the exam being studied if it covers this lesson, otherwise to the first exam that does.
+  const practice = (exams.find((exam) => exam.cert.id === cert.id) ?? exams[0])?.cert;
   const studied = progress.studied.includes(id);
   const bookmark = progress.bookmarks.includes(id);
   return <div className="stack">
@@ -82,7 +84,7 @@ export function Lesson() {
       <Button aria-pressed={bookmark} onClick={() => update((p) => ({
         ...p, bookmarks: bookmark ? p.bookmarks.filter((item) => item !== id) : [...p.bookmarks, id],
       }))}>{bookmark ? 'Remove bookmark' : 'Bookmark lesson'}</Button>
-      <Go to={to(`practice?question=recall-${id}`)}>Try a scenario</Go><Go to={to(`flashcards?card=${id}`)}>Recall card</Go>
+      {practice && <><Go to={paths.cert(practice.id, `practice?question=recall-${id}`)}>Try a scenario</Go><Go to={paths.cert(practice.id, `flashcards?card=${id}`)}>Recall card</Go></>}
     </div>
     <div className="split">
       <section className="panel"><h2>How it works</h2><p>{entry.detail}</p><h3>Exam keywords</h3><Tags labels={entry.keywords} /></section>
@@ -95,17 +97,17 @@ export function Lesson() {
     <Accordion><AccordionSummary expandIcon={<span aria-hidden="true">+</span>}>Similar options and differences</AccordionSummary>
       <AccordionDetails className="stack">{entry.similar.map((key) => byId.get(key)).filter((item) => item !== undefined).map((other) =>
         <div key={other.id}><Link to={paths.entry(other.id)}>{other.name}</Link> — {other.definition}</div>)}</AccordionDetails></Accordion>
-    <section className="panel exam-mapping"><h2>On the exam</h2>
-      <p>{cert.name} ({cert.code}) · <Link to={to(`domain/${entry.domain}`)}>Domain {entry.domain}: {examDomain?.title}</Link> · Task {entry.task}</p></section>
-    <div className="actions source-links"><a href={entry.url} target="_blank" rel="noreferrer">Official AWS reference ↗</a>
-      <a href={cert.taskUrl(entry.task)} target="_blank" rel="noreferrer">Official {cert.code} task {entry.task} ↗</a></div>
+    {exams.length > 0 && <section className="panel exam-mapping"><h2>On the exam</h2><ul className="plain-list">
+      {exams.map(({ cert: exam, entry: mapped }) => <li key={exam.id}><strong>{exam.code}</strong> · {exam.name} · <Link to={paths.cert(exam.id, `domain/${mapped.domain}`)}>Domain {mapped.domain}: {exam.domains.find((d) => d.id === mapped.domain)?.title}</Link> · <a href={exam.taskUrl(mapped.task)} target="_blank" rel="noreferrer">Task {mapped.task} ↗</a></li>)}
+    </ul></section>}
+    <div className="actions source-links"><a href={entry.url} target="_blank" rel="noreferrer">Official AWS reference ↗</a></div>
   </div>;
 }
 
 export function ComparisonLab() {
   const { id } = useParams();
-  const { to } = useCert();
   const lab = comparisonBySlug(id);
+  const labCert = lab && certificationForLab(lab.id);
   if (!lab) return <div className="stack"><PageTitle eyebrow="Knowledge base / Comparisons" title="AWS Service Comparison Lab" lead="Tell similar services apart by the clue that changes the answer." />
     <div className="card-grid">{comparisons.map((item) => <Link className="panel entry-card" to={paths.compare(item.id)} key={item.id}>
       <span className="entry-art"><Icon name="flask" /></span><h3>{item.title}</h3><p className="muted">{item.mnemonic}</p></Link>)}</div></div>;
@@ -118,6 +120,6 @@ export function ComparisonLab() {
     <div className="panel stack"><h2>Decision tree</h2><ol className="decision-tree">{lab.decision.map(({ signal, choice }) => <li key={signal}>
       <strong>{signal}</strong> <span aria-hidden="true">→</span> {byId.has(choice) ? <Link to={paths.entry(choice)}>{byId.get(choice)?.name}</Link> : choice}
     </li>)}</ol><p className="muted">If none of these clues fit, check the exact requirement before choosing.</p>
-    <div><Go to={to(`practice?set=${lab.id}`)} primary>Practice this comparison</Go></div></div>
+    {labCert && <div><Go to={paths.cert(labCert.id, `practice?set=${lab.id}`)} primary>Practice this comparison ({labCert.code})</Go></div>}</div>
   </div>;
 }

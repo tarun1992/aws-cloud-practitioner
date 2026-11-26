@@ -1,10 +1,10 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
-import { certificationById, certifications, type Certification } from './certifications';
-import { byId, concepts, services } from './data/bank';
-import { comparisons } from './data/comparisons';
+import { certificationById, certifications, examMappings, type Certification } from './certifications';
+import { byId, comparisons, concepts, services } from './data/bank';
 import { comparisonBySlug, paths } from './paths';
 import { site } from './site';
+import { tutorialBySlug, tutorials } from './tutorials';
 
 export type Crumb = { name: string; path: string };
 export type PageMeta = { title: string; description: string; crumbs: Crumb[]; noindex?: boolean; schema?: Record<string, unknown>[] };
@@ -78,8 +78,8 @@ function lessonMeta(id: string, kind: 'service' | 'concept'): PageMeta | null {
       '@type': 'LearningResource', name: `${entry.name} explained`, description: entry.definition, url: absolute(paths.entry(id)),
       learningResourceType: 'Lesson', educationalLevel: 'Beginner', isAccessibleForFree: true, inLanguage: 'en',
       teaches: entry.name, keywords: entry.keywords.join(', '), provider: organization,
-      educationalAlignment: certifications.filter((c) => c.entries.includes(entry)).map((c) => ({
-        '@type': 'AlignmentObject', alignmentType: 'educationalSubject', targetName: `${c.name} (${c.code}) task ${entry.task}`, targetUrl: c.taskUrl(entry.task),
+      educationalAlignment: examMappings(id).map(({ cert: c, entry: mapped }) => ({
+        '@type': 'AlignmentObject', alignmentType: 'educationalSubject', targetName: `${c.name} (${c.code}) task ${mapped.task}`, targetUrl: c.taskUrl(mapped.task),
       })),
     }],
   };
@@ -104,8 +104,9 @@ export function metaFor(pathname: string): PageMeta {
       const cert = certificationById.get(id);
       return (cert && certMeta(cert, rest)) ?? notFound;
     }
-    case 'services':
-      return id ? lessonMeta(id, 'service') ?? notFound : {
+    case 'aws':
+      if (id !== 'services') return notFound;
+      return rest[0] ? lessonMeta(rest[0], 'service') ?? notFound : {
         title: titled('AWS Service Encyclopedia – Every Service Explained Visually'), crumbs: [home, { name: 'AWS services', path: paths.services }],
         description: `${services.length} AWS services explained in plain language, with analogies, mnemonics, exam clue words and the look-alike services they are confused with.`,
       };
@@ -125,6 +126,33 @@ export function metaFor(pathname: string): PageMeta {
         title: titled(`${lab.title}: Differences and When to Use Each`), crumbs: [home, listing, { name: lab.title, path: paths.compare(lab.id) }],
         description: clip(`${lab.title}: when to choose each, with a decision tree and practice questions. ${lab.mnemonic}`),
         schema: [{ '@type': 'LearningResource', name: lab.title, url: absolute(paths.compare(lab.id)), learningResourceType: 'Comparison', isAccessibleForFree: true, inLanguage: 'en', provider: organization }],
+      } : notFound;
+    }
+    case 'tutorials': {
+      const listing: Crumb = { name: 'Tutorials', path: paths.tutorials };
+      if (!id) return {
+        title: titled('Interactive Tech Tutorials – Learn by Doing'), crumbs: [home, listing],
+        description: `Story-driven, interactive tutorials: ${tutorials.map((t) => t.title).join(', ')}. Sort, slide and build your way to understanding.`,
+      };
+      const tutorial = tutorialBySlug(id);
+      if (!tutorial) return notFound;
+      const hub: Crumb = { name: tutorial.title, path: paths.tutorial(tutorial.slug) };
+      const cert = certificationById.get(tutorial.certId);
+      if (!rest[0]) return {
+        title: titled(`${tutorial.title}: Interactive ${cert?.shortName ?? ''} Tutorial`.replace(/\s+/g, ' ')), crumbs: [home, listing, hub],
+        description: clip(tutorial.description),
+        schema: [{ '@type': 'LearningResource', name: tutorial.title, description: tutorial.description, url: absolute(paths.tutorial(tutorial.slug)),
+          learningResourceType: 'Interactive tutorial', interactivityType: 'active', isAccessibleForFree: true, inLanguage: 'en', provider: organization,
+          hasPart: tutorial.chapters.map((c) => ({ '@type': 'LearningResource', name: c.title, url: absolute(paths.tutorial(tutorial.slug, c.id)) })) }],
+      };
+      const chapter = tutorial.chapters.find((c) => c.id === rest[0]);
+      return chapter ? {
+        title: titled(`${chapter.title} – ${tutorial.title}`), crumbs: [home, listing, hub, { name: chapter.title, path: paths.tutorial(tutorial.slug, chapter.id) }],
+        description: clip(`${chapter.summary} An interactive ${cert?.code ?? ''} lesson with hands-on exercises.`.replace(/\s+/g, ' ')),
+        schema: [{ '@type': 'LearningResource', name: chapter.title, description: chapter.summary, url: absolute(paths.tutorial(tutorial.slug, chapter.id)),
+          learningResourceType: 'Interactive tutorial', interactivityType: 'active', isAccessibleForFree: true, inLanguage: 'en', provider: organization,
+          isPartOf: { '@type': 'LearningResource', name: tutorial.title, url: absolute(paths.tutorial(tutorial.slug)) },
+          educationalAlignment: cert ? chapter.tasks.map((task) => ({ '@type': 'AlignmentObject', alignmentType: 'educationalSubject', targetName: `${cert.name} (${cert.code}) task ${task}`, targetUrl: cert.taskUrl(task) })) : undefined }],
       } : notFound;
     }
     case 'memory-city':

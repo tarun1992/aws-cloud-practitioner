@@ -1,16 +1,30 @@
-﻿import { appliedQuestions } from "./applied";
-import { comparisonQuestions } from "./comparisons";
-import { concepts } from "./concepts";
-import { services } from "./services";
-import type { Domain, Entry, Question } from "./schema";
+import { aifComparisons, aifEntries } from "./aif";
+import { appliedQuestions } from "./applied";
+import { clfComparisons, comparisonQuestions } from "./comparisons";
+import { concepts as clfConcepts } from "./concepts";
+import { services as clfServices } from "./services";
+import type { Domain, Entry, Question, Task } from "./schema";
 
-export { concepts, services };
-export const catalogue = [...concepts, ...services];
+/** Lessons authored against the CLF-C02 outline. */
+export const clfEntries = [...clfConcepts, ...clfServices];
+/** The shared AWS knowledge base: every lesson from every certification, once. */
+export const catalogue = [...clfEntries, ...aifEntries];
 export const byId = new Map(catalogue.map((entry) => [entry.id, entry]));
+export const concepts = catalogue.filter((entry) => entry.kind === "concept");
+export const services = catalogue.filter((entry) => entry.kind === "service");
+export const comparisons = [...clfComparisons, ...aifComparisons];
 export const categories = [
   ...new Set(catalogue.map((entry) => entry.category)),
 ].sort();
 
+/** Re-maps shared lessons onto another certification's task outline, e.g. reuse "comprehend" as AIF-C01 task 1.2. */
+export function mapToTasks(mapping: Record<Task, string[]>): Entry[] {
+  return Object.entries(mapping).flatMap(([task, ids]) => ids.map((id) => {
+    const entry = byId.get(id);
+    if (!entry) throw new Error(`Unknown lesson in task mapping: ${id}`);
+    return { ...entry, task: task as Task, domain: Number(task.split(".")[0]) as Domain };
+  }));
+}
 export function shuffled<T>(
   values: readonly T[],
   seed = Math.floor(Math.random() * 2 ** 32),
@@ -31,18 +45,18 @@ function seedOf(value: string) {
   );
 }
 
-export function alternates(entry: Entry, count = 3) {
+export function alternates(entry: Entry, pool: readonly Entry[], count = 3) {
   const related = entry.similar.flatMap((id) => {
     const other = byId.get(id);
     return other && other.id !== entry.id ? [other] : [];
   });
-  const nearby = catalogue.filter(
+  const nearby = pool.filter(
     (other) =>
       other.id !== entry.id &&
       other.category === entry.category &&
       other.kind === entry.kind,
   );
-  const sameDomain = catalogue.filter(
+  const sameDomain = pool.filter(
     (other) =>
       other.id !== entry.id &&
       other.domain === entry.domain &&
@@ -57,9 +71,9 @@ export function alternates(entry: Entry, count = 3) {
   ].slice(0, count);
 }
 
-export function scenarioFor(entry: Entry): Question {
+export function scenarioFor(entry: Entry, pool: readonly Entry[]): Question {
   const options = shuffled(
-    [entry, ...alternates(entry)],
+    [entry, ...alternates(entry, pool)],
     seedOf(entry.id + "options"),
   );
   return {
@@ -95,14 +109,12 @@ function permute(q: Question): Question {
   };
 }
 
-export const questions = [
-  ...catalogue.map(scenarioFor),
-  ...appliedQuestions.map(permute),
-  ...comparisonQuestions.map(permute),
-];
-export const questionsById = new Map(
-  questions.map((question) => [question.id, question]),
-);
+/** A certification's question bank: one recall scenario per lesson (distractors from the same lessons) plus authored questions. */
+export function buildQuestions(entries: readonly Entry[], authoredQuestions: readonly Question[]) {
+  return [...entries.map((entry) => scenarioFor(entry, entries)), ...authoredQuestions.map(permute)];
+}
+
+export const clfQuestions = buildQuestions(clfEntries, [...appliedQuestions, ...comparisonQuestions]);
 export function isCorrect(question: Question, selections: readonly number[]) {
   const unique = new Set(selections);
   return (

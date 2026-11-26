@@ -10,7 +10,7 @@ import {
 } from "react";
 import { Alert } from "@mui/material";
 import { CertContext } from "./cert";
-import { freshStore, KEY, LEGACY_KEY, mergeInto, readProgress, viewOf, type Progress, type Stored } from "./progress";
+import { freshStore, KEY, LEGACY_KEYS, mergeInto, readProgress, viewOf, type Progress, type Stored } from "./progress";
 
 const Store = createContext<{
   stored: Stored;
@@ -20,7 +20,7 @@ const Store = createContext<{
 function restore() {
   let saved: string | null;
   try {
-    saved = localStorage.getItem(KEY) ?? localStorage.getItem(LEGACY_KEY);
+    saved = [KEY, ...LEGACY_KEYS].map((key) => localStorage.getItem(key)).find((value) => value !== null) ?? null;
   } catch {
     return {
       stored: freshStore(),

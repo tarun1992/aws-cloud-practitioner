@@ -1,12 +1,9 @@
-﻿import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Alert, Button, MenuItem, TextField } from "@mui/material";
 import { Link, useSearchParams } from "react-router-dom";
 import {
   byId,
-  catalogue,
-  categories,
   scenarioFor,
-  services,
   shuffled,
 } from "./data/bank";
 import { useCert } from "./cert";
@@ -51,7 +48,7 @@ export function Flashcards() {
     const timer = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(timer);
   }, []);
-  const eligible = (mode === modes[2] ? services : cert.entries).filter(
+  const eligible = (mode === modes[2] ? cert.entries.filter((e) => e.kind === "service") : cert.entries).filter(
     (entry) =>
       (!domain || String(entry.domain) === domain) &&
       (!category || entry.category === category) &&
@@ -79,13 +76,13 @@ export function Flashcards() {
   const queue = shuffled(dueOnly ? due : eligible, seed).sort(
     (a, b) => priority(a) - priority(b),
   );
-  const entry = (targeted && byId.get(targeted)) || queue[0];
+  const entry = (targeted && (cert.entries.find((e) => e.id === targeted) ?? byId.get(targeted))) || queue[0];
   const revealed = !!entry && face?.id === entry.id && face.revealed;
   const bookmark = !!entry && progress.bookmarks.includes(entry.id);
   const cap =
     mode === modes[2]
-      ? categories.filter((c) => services.some((entry) => entry.category === c))
-      : categories;
+      ? [...new Set(cert.entries.filter((e) => e.kind === "service").map((e) => e.category))].sort()
+      : [...new Set(cert.entries.map((e) => e.category))].sort();
   function reset() {
     setSkip([]);
     setFace(null);
@@ -380,7 +377,9 @@ const responsibility = [
   ],
 ] as const;
 
-function exercises(mode: GameMode, seed: number): Round[] {
+function exercises(mode: GameMode, seed: number, pool: readonly Entry[]): Round[] {
+  const services = pool.filter((entry) => entry.kind === "service");
+  const find = (id: string) => pool.find((entry) => entry.id === id) ?? byId.get(id);
   function build(
     entry: Entry,
     prompt: string,
@@ -389,7 +388,7 @@ function exercises(mode: GameMode, seed: number): Round[] {
     index: number,
     explanation?: string,
   ): Question {
-    const source = scenarioFor(entry);
+    const source = scenarioFor(entry, pool);
     const choices = shuffled(names, seed + index);
     return {
       ...source,
@@ -400,7 +399,7 @@ function exercises(mode: GameMode, seed: number): Round[] {
         why:
           name === target && explanation
             ? explanation
-            : (catalogue.find((other) => other.name === name)?.definition ??
+            : (pool.find((other) => other.name === name)?.definition ??
               `The requirement matches ${target}.`),
       })),
       correct: [choices.indexOf(target)],
@@ -408,7 +407,7 @@ function exercises(mode: GameMode, seed: number): Round[] {
   }
   if (mode === "build")
     return builds.flatMap(([id, prompt, others], i) => {
-      const entry = byId.get(id);
+      const entry = find(id);
       return entry
         ? [
             {
@@ -428,7 +427,7 @@ function exercises(mode: GameMode, seed: number): Round[] {
     });
   if (mode === "responsibility")
     return responsibility.flatMap(([id, prompt, aws, why], i) => {
-      const entry = byId.get(id);
+      const entry = find(id);
       if (!entry) return [];
       const question = build(
         entry,
@@ -470,10 +469,10 @@ function exercises(mode: GameMode, seed: number): Round[] {
           ].includes(entry.id),
         )
       : services;
-  return shuffled(featured, seed)
+  return shuffled(featured.length >= 8 ? featured : services, seed)
     .slice(0, 8)
     .map((entry, i) => {
-      const source = scenarioFor(entry);
+      const source = scenarioFor(entry, pool);
       const id = `game-${mode}-${entry.id}`;
       if (mode === "guess")
         return {
@@ -499,7 +498,7 @@ function exercises(mode: GameMode, seed: number): Round[] {
             prompt: "What does the illustrated service do?",
             options: source.options.map((option) => ({
               label:
-                catalogue.find((other) => other.name === option.label)
+                pool.find((other) => other.name === option.label)
                   ?.definition ?? option.label,
               why: `${option.label}: ${option.why}`,
             })),
@@ -538,9 +537,10 @@ function exercises(mode: GameMode, seed: number): Round[] {
 }
 
 export function Games() {
-  const { to } = useCert();
+  const { cert, to } = useCert();
   const [params, setParams] = useSearchParams();
-  const active = gameModes.find(([mode]) => mode === params.get("mode"));
+  const modesForCert = gameModes.filter(([mode]) => !cert.excludedGames?.includes(mode));
+  const active = modesForCert.find(([mode]) => mode === params.get("mode"));
   const { progress } = useProgress();
   const s = stats(progress.attempts.filter((a) => a.source === "game"));
   return active ? (
@@ -562,7 +562,7 @@ export function Games() {
         }
       />
       <div className="card-grid">
-        {gameModes.map(([id, title, lead]) => (
+        {modesForCert.map(([id, title, lead]) => (
           <Link
             className="panel entry-card"
             key={id}
@@ -590,7 +590,7 @@ export function Games() {
 
 function Game({ active }: { active: (typeof gameModes)[number] }) {
   const { update } = useProgress();
-  const { to } = useCert();
+  const { cert, to } = useCert();
   const [mode, title, lead] = active;
   const [seed, setSeed] = useState(() => Date.now() >>> 0);
   const [index, setIndex] = useState(0);
@@ -600,7 +600,7 @@ function Game({ active }: { active: (typeof gameModes)[number] }) {
   const [hits, setHits] = useState(0);
   const [endAt, setEndAt] = useState(0);
   const [tick, setTick] = useState(0);
-  const rounds = useMemo(() => exercises(mode, seed), [mode, seed]);
+  const rounds = useMemo(() => exercises(mode, seed, cert.entries), [mode, seed, cert.entries]);
   const round = rounds[index];
   const timed = mode === "timer";
   const remaining = Math.max(0, Math.ceil((endAt - tick) / 1000));

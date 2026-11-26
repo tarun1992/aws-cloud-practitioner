@@ -1,8 +1,9 @@
-﻿import type { Domain, Question } from './data/schema';
+import type { Domain, Question } from './data/schema';
 import { certificationById, defaultCertification, type Certification, type ExamDomain } from './certifications';
 
-export const KEY = 'cloud-visual-academy';
-export const LEGACY_KEY = 'aws-visual-academy-v1';
+export const KEY = 'grokpath';
+/** Storage keys used by earlier versions of the site, newest first; read once and migrated to KEY. */
+export const LEGACY_KEYS = ['cloud-visual-academy', 'aws-visual-academy-v1'];
 export const DAY = 86_400_000;
 export type Rating = 'know' | 'unsure' | 'again';
 export type Card = { due: number; level: number; rating: Rating };
@@ -15,6 +16,8 @@ export type Session = { form: number; endsAt: number; index: number; answers: Re
 /** Learning shared by every certification: a lesson studied for one exam counts for all. */
 export type SharedProgress = {
   theme: 'light' | 'dark'; focus: boolean; studied: string[]; bookmarks: string[]; cards: Record<string, Card>;
+  /** Completed chapter ids per tutorial slug. */
+  tutorials: Record<string, string[]>;
 };
 /** State tied to one certification's exam. */
 export type CertProgress = { examDate: string; dailyMinutes: number; attempts: Attempt[]; mocks: MockResult[]; session: Session | null };
@@ -28,15 +31,15 @@ function inDays(days: number, now = new Date()) {
   return date.toISOString().slice(0, 10);
 }
 export const freshCert = (): CertProgress => ({ examDate: inDays(30), dailyMinutes: 120, attempts: [], mocks: [], session: null });
-export const freshStore = (): Stored => ({ version: 2, theme: 'dark', focus: false, studied: [], bookmarks: [], cards: {}, certs: {} });
+export const freshStore = (): Stored => ({ version: 2, theme: 'dark', focus: false, studied: [], bookmarks: [], cards: {}, tutorials: {}, certs: {} });
 
 export function viewOf(stored: Stored, certId: string): Progress {
-  const { theme, focus, studied, bookmarks, cards } = stored;
-  return { theme, focus, studied, bookmarks, cards, ...(stored.certs[certId] ?? freshCert()) };
+  const { theme, focus, studied, bookmarks, cards, tutorials } = stored;
+  return { theme, focus, studied, bookmarks, cards, tutorials, ...(stored.certs[certId] ?? freshCert()) };
 }
 export function mergeInto(stored: Stored, certId: string, next: Progress): Stored {
-  const { theme, focus, studied, bookmarks, cards, examDate, dailyMinutes, attempts, mocks, session } = next;
-  return { version: 2, theme, focus, studied, bookmarks, cards, certs: { ...stored.certs, [certId]: { examDate, dailyMinutes, attempts, mocks, session } } };
+  const { theme, focus, studied, bookmarks, cards, tutorials, examDate, dailyMinutes, attempts, mocks, session } = next;
+  return { version: 2, theme, focus, studied, bookmarks, cards, tutorials, certs: { ...stored.certs, [certId]: { examDate, dailyMinutes, attempts, mocks, session } } };
 }
 
 export function daysUntil(date: string, now = new Date()) {
@@ -105,7 +108,8 @@ function isAnswers(v: unknown) { return object(v) && Object.values(v).every((a) 
 function isShared(v: Record<string, unknown>) {
   return (v.theme === 'light' || v.theme === 'dark') && typeof v.focus === 'boolean' && strings(v.studied) && strings(v.bookmarks)
     && object(v.cards) && Object.values(v.cards).every((card) => object(card) && time(card.due) && range(card.level, 0, 4)
-      && (card.rating === 'know' || card.rating === 'unsure' || card.rating === 'again'));
+      && (card.rating === 'know' || card.rating === 'unsure' || card.rating === 'again'))
+    && (v.tutorials === undefined || (object(v.tutorials) && Object.values(v.tutorials).every(strings)));
 }
 function isCertProgress(v: unknown, cert: Certification): v is CertProgress {
   const ids = cert.domains.map((d) => d.id);
@@ -130,7 +134,7 @@ function isCertProgress(v: unknown, cert: Certification): v is CertProgress {
 export function readProgress(v: unknown): Stored | null {
   if (!object(v) || !isShared(v)) return null;
   const shared: SharedProgress = { theme: v.theme as SharedProgress['theme'], focus: v.focus as boolean, studied: v.studied as string[],
-    bookmarks: v.bookmarks as string[], cards: v.cards as Record<string, Card> };
+    bookmarks: v.bookmarks as string[], cards: v.cards as Record<string, Card>, tutorials: (v.tutorials ?? {}) as Record<string, string[]> };
   if (v.version === 1) {
     const cert = defaultCertification;
     return isCertProgress(v, cert) ? { version: 2, ...shared, certs: { [cert.id]: pickCert(v) } } : null;

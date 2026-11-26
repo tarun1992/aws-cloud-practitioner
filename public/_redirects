@@ -1,0 +1,3 @@
+# Permanent redirects for URLs that moved. Keep old entries forever: inbound links and search rankings depend on them.
+/services          /aws/services          301
+/services/*        /aws/services/:splat   301

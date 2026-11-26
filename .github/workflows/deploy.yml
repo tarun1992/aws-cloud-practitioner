@@ -16,8 +16,8 @@ concurrency:
 
 env:
   # Public URL used for canonical links and the sitemap. Change it here when a custom domain is added.
-  VITE_SITE_URL: https://cloud-academy.pages.dev
-  CLOUDFLARE_PROJECT: cloud-academy
+  VITE_SITE_URL: https://grokpath.pages.dev
+  CLOUDFLARE_PROJECT: grokpath
 
 jobs:
   build-and-deploy:

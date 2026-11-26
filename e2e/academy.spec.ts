@@ -4,10 +4,10 @@ import { expect, test } from '@playwright/test';
 const hub = '/certifications/clf-c02';
 
 test('opens a service, studies and bookmarks it, answers and persists progress', async ({ page }) => {
-  await page.goto('/services');
+  await page.goto('/aws/services');
   await page.getByRole('textbox', { name: 'Search lessons' }).fill('Elastic Block Store');
   await page.getByRole('link', { name: /Amazon Elastic Block Store/ }).first().click();
-  await expect(page).toHaveURL(/\/services\/ebs$/);
+  await expect(page).toHaveURL(/\/aws\/services\/ebs$/);
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Elastic Block Store');
   await page.getByRole('button', { name: 'Mark lesson studied' }).click();
   await page.getByRole('link', { name: 'Recall card' }).click();
@@ -19,7 +19,7 @@ test('opens a service, studies and bookmarks it, answers and persists progress',
   await page.getByRole('button', { name: 'Check answer' }).click();
   await expect(page.getByText('Correct!', { exact: true })).toBeVisible();
   await page.reload();
-  await page.goto('/services/ebs');
+  await page.goto('/aws/services/ebs');
   await expect(page.getByRole('button', { name: 'Unmark studied' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Remove bookmark' })).toBeVisible();
 });
@@ -61,7 +61,7 @@ test('production assets support offline visited and deep routes', async ({ page,
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
   await context.setOffline(true);
-  await page.goto('/services/cloudtrail');
+  await page.goto('/aws/services/cloudtrail');
   await expect(page.getByRole('heading', { level: 1 })).toContainText('CloudTrail');
 });
 
@@ -82,30 +82,49 @@ test('settings save, export and re-import a valid progress file', async ({ page 
 });
 
 test('serves prerendered, indexable HTML with SEO metadata and breadcrumbs', async ({ page, request }) => {
-  const html = await (await request.get('/services/s3/')).text();
+  const html = await (await request.get('/aws/services/s3/')).text();
   expect(html).toContain('<h1');
-  expect(html).toMatch(/<title>Amazon S3 Explained Visually \| Cloud Visual Academy<\/title>/);
-  expect(html).toMatch(/<link rel="canonical" href="[^"]*\/services\/s3\/">/);
+  expect(html).toMatch(/<title>Amazon S3 Explained Visually \| Grokpath<\/title>/);
+  expect(html).toMatch(/<link rel="canonical" href="[^"]*\/aws\/services\/s3\/">/);
   expect(html).toContain('"@type":"BreadcrumbList"');
   expect(html).toContain('"@type":"LearningResource"');
   const sitemap = await (await request.get('/sitemap.xml')).text();
   expect(sitemap).toContain('/certifications/clf-c02/</loc>');
   expect(sitemap).not.toContain('/settings/');
-  await page.goto('/services/s3');
+  await page.goto('/aws/services/s3');
   const crumbs = page.getByRole('navigation', { name: 'Breadcrumb' });
   await expect(crumbs.getByRole('link', { name: 'AWS services' })).toBeVisible();
   await expect(crumbs.locator('[aria-current="page"]')).toHaveText('Amazon S3');
 });
 
+test('plays a tutorial chapter: guardrails, live metrics and a badge', async ({ page }) => {
+  await page.goto('/tutorials/genai-cafe/responsible-ai');
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Fair brews');
+  for (const name of ['Denied topics', 'Sensitive information filter', 'Content filters', 'Contextual grounding check']) {
+    await page.getByRole('button', { name }).click();
+  }
+  await expect(page.getByText('All policies on: the reply is now safe to show customers.')).toBeVisible();
+  await expect(page.getByText('{PHONE}')).toBeVisible();
+  await page.getByRole('button', { name: 'Earn the Fair Trade badge' }).click();
+  await expect(page.getByText('You earned the')).toBeVisible();
+  await page.goto('/tutorials/genai-cafe/ai-ml-basics');
+  await expect(page.getByRole('table', { name: /Confusion matrix/ })).toContainText('true positives');
+  await page.goto('/tutorials/genai-cafe');
+  await expect(page.getByText('1/5 badges')).toBeVisible();
+});
+
 const auditPages = [
+  '/tutorials', '/tutorials/genai-cafe', '/tutorials/genai-cafe/ai-ml-basics', '/tutorials/genai-cafe/genai-building-blocks',
+  '/tutorials/genai-cafe/prompts-rag-agents', '/tutorials/genai-cafe/responsible-ai', '/tutorials/genai-cafe/security-governance',
+  '/certifications/aif-c01', '/certifications/aif-c01/domain/3', '/concepts/rag', '/aws/services/bedrock',
   '/', '/certifications', hub, `${hub}/domain/2`, `${hub}/practice`, `${hub}/mocks`, `${hub}/flashcards`, `${hub}/games`,
-  `${hub}/revision`, `${hub}/cheat-sheets`, `${hub}/planner`, '/services', '/services/s3', '/concepts/shared-responsibility',
+  `${hub}/revision`, `${hub}/cheat-sheets`, `${hub}/planner`, '/aws/services', '/aws/services/s3', '/concepts/shared-responsibility',
   '/compare', '/compare/ec2-lambda-fargate', '/memory-city', '/playground', '/settings',
 ];
 for (const theme of ['dark', 'light'] as const) {
   test(`has no WCAG 2.2 AA violations (${theme} theme)`, async ({ page }) => {
     test.setTimeout(120_000);
-    if (theme === 'light') await page.addInitScript(() => localStorage.setItem('cloud-visual-academy', JSON.stringify({
+    if (theme === 'light') await page.addInitScript(() => localStorage.setItem('grokpath', JSON.stringify({
       version: 2, theme: 'light', focus: false, studied: [], bookmarks: [], cards: {}, certs: {},
     })));
     const failures: string[] = [];

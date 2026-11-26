@@ -1,10 +1,12 @@
-﻿# Cloud Visual Academy
+# Grokpath
 
-**Free, visual and interactive AWS certification prep. No sign-up, no paywall, no ads.**
+**Grok tech by doing: visual, interactive lessons on cloud, software engineering and AI. Free, no sign-up, no ads.**
+
+> Now live: AWS Cloud Practitioner (CLF-C02), AWS AI Practitioner (AIF-C01) and the interactive **GenAI Café** tutorial. See [PENDING_WORK.md](PENDING_WORK.md) for the roadmap and open items.
 
 Learn AWS services through pictures, analogies and hands-on simulations, then prove you're ready with flashcards, scenario questions and full mock exams. It starts with the **AWS Certified Cloud Practitioner (CLF-C02)** and is built to grow into every AWS certification.
 
-### ▶ [cloud-academy.pages.dev](https://cloud-academy.pages.dev/)
+### ▶ [grokpath.pages.dev](https://grokpath.pages.dev/)
 
 [![Build and deploy](https://github.com/tarun1992/aws-cloud-practitioner/actions/workflows/deploy.yml/badge.svg)](https://github.com/tarun1992/aws-cloud-practitioner/actions/workflows/deploy.yml)
 ![Price](https://img.shields.io/badge/price-free-2ea44f)
@@ -23,15 +25,15 @@ Certification exams rarely ask "what is S3?". They ask which service fits a scen
 
 | | Feature | |
 |---|---|---|
-| 📚 | [**Service Encyclopedia**](https://cloud-academy.pages.dev/services/) | 111 AWS services explained visually |
-| ☁️ | [**Concept Library**](https://cloud-academy.pages.dev/concepts/) | 86 core ideas: shared responsibility, Well-Architected pillars, pricing models and more |
-| 🧪 | [**Comparison Lab**](https://cloud-academy.pages.dev/compare/) | 23 side-by-side labs, e.g. [EC2 vs Lambda vs Fargate](https://cloud-academy.pages.dev/compare/ec2-lambda-fargate/), with decision trees |
-| 🏙️ | [**Memory City**](https://cloud-academy.pages.dev/memory-city/) | AWS services as buildings on a city map. Hide the labels to test your recall. |
-| 🏗️ | [**Architecture Playground**](https://cloud-academy.pages.dev/playground/) | Interactive simulations: traffic and autoscaling, packet paths, event-driven designs |
+| 📚 | [**Service Encyclopedia**](https://grokpath.pages.dev/aws/services/) | 111 AWS services explained visually |
+| ☁️ | [**Concept Library**](https://grokpath.pages.dev/concepts/) | 86 core ideas: shared responsibility, Well-Architected pillars, pricing models and more |
+| 🧪 | [**Comparison Lab**](https://grokpath.pages.dev/compare/) | 23 side-by-side labs, e.g. [EC2 vs Lambda vs Fargate](https://grokpath.pages.dev/compare/ec2-lambda-fargate/), with decision trees |
+| 🏙️ | [**Memory City**](https://grokpath.pages.dev/memory-city/) | AWS services as buildings on a city map. Hide the labels to test your recall. |
+| 🏗️ | [**Architecture Playground**](https://grokpath.pages.dev/playground/) | Interactive simulations: traffic and autoscaling, packet paths, event-driven designs |
 
 ### Certification hubs
 
-**[AWS Certified Cloud Practitioner (CLF-C02)](https://cloud-academy.pages.dev/certifications/clf-c02/)**: all four exam domains, 380+ scenario questions with an explanation for every option, 4 mock exams in the real format (65 questions, 90 minutes, 50 scored and weighted by domain), spaced-repetition flashcards, learning games, a study planner, weak-topic analysis, rapid revision and printable cheat sheets.
+**[AWS Certified Cloud Practitioner (CLF-C02)](https://grokpath.pages.dev/certifications/clf-c02/)**: all four exam domains, 380+ scenario questions with an explanation for every option, 4 mock exams in the real format (65 questions, 90 minutes, 50 scored and weighted by domain), spaced-repetition flashcards, learning games, a study planner, weak-topic analysis, rapid revision and printable cheat sheets.
 
 Coming next: AI Practitioner (AIF-C01), Solutions Architect – Associate (SAA-C03), Developer – Associate (DVA-C02).
 
@@ -39,7 +41,7 @@ Coming next: AI Practitioner (AIF-C01), Solutions Architect – Associate (SAA-C
 
 Checked line by line against the [official exam guide](https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/) (version 1.3). All 19 task statements, 47 knowledge bullets and 88 skill bullets are covered, and **all 111 in-scope services have a dedicated lesson**. Evidence: [SYLLABUS_COVERAGE.md](SYLLABUS_COVERAGE.md).
 
-> Cloud Visual Academy is an independent study aid. It is not affiliated with or endorsed by Amazon Web Services. Always check the latest exam guide before you book.
+> Grokpath is an independent study aid. It is not affiliated with or endorsed by Amazon Web Services. Always check the latest exam guide before you book.
 
 ## Built for everyone
 
@@ -56,7 +58,7 @@ URLs are organised by topic, not by exam, so content can be shared as certificat
 | Path | Content |
 |---|---|
 | `/` | Home |
-| `/services/{id}` · `/concepts/{id}` | Lessons, e.g. `/services/s3`, `/concepts/shared-responsibility` |
+| `/aws/services/{id}` · `/concepts/{id}` | Lessons, e.g. `/aws/services/s3`, `/concepts/shared-responsibility` |
 | `/compare/{slug}` | Comparison labs, e.g. `/compare/s3-storage-classes` |
 | `/memory-city` · `/playground` | Visual and interactive tools |
 | `/certifications/{cert}/` | Certification hub, e.g. `/certifications/clf-c02/` |

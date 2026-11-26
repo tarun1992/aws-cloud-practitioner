@@ -1,17 +1,18 @@
-import { byId } from './data/bank';
-import { comparisons } from './data/comparisons';
+import { byId, comparisons } from './data/bank';
 
 /** Every in-app URL is built here so the URL scheme can change in one place. */
 export const paths = {
   home: '/',
-  services: '/services',
+  services: '/aws/services',
   concepts: '/concepts',
   memoryCity: '/memory-city',
   playground: '/playground',
   settings: '/settings',
   certifications: '/certifications',
-  /** Lesson URL for a service or concept, e.g. /services/s3 or /concepts/shared-responsibility. */
-  entry: (id: string) => `/${byId.get(id)?.kind === 'concept' ? 'concepts' : 'services'}/${id}`,
+  tutorials: '/tutorials',
+  tutorial: (slug: string, chapter?: string) => `/tutorials/${slug}${chapter ? `/${chapter}` : ''}`,
+  /** Lesson URL: provider-scoped for services (/aws/services/s3), shared for concepts (/concepts/rag). */
+  entry: (id: string) => (byId.get(id)?.kind === 'concept' ? `/concepts/${id}` : `/aws/services/${id}`),
   compare: (id?: string) => (id ? `/compare/${compareSlug(id)}` : '/compare'),
   cert: (certId: string, sub = '') => `/certifications/${certId}${sub ? `/${sub}` : ''}`,
 };
