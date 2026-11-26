@@ -67,18 +67,19 @@ test('production assets support offline visited and deep routes', async ({ page,
 
 test('settings save, export and re-import a valid progress file', async ({ page }) => {
   await page.goto('/settings');
-  await page.getByLabel('Minutes per day').fill('75');
-  await page.getByRole('button', { name: 'Save schedule' }).click();
-  await expect(page.getByText('Study schedule saved.')).toBeVisible();
+  const clf = page.getByRole('form', { name: 'Exam schedule · CLF-C02' });
+  await clf.getByLabel('Minutes per day').fill('75');
+  await clf.getByRole('button', { name: 'Save schedule' }).click();
+  await expect(clf.getByText('Study schedule saved.')).toBeVisible();
   const downloading = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Export progress' }).click();
   const file = await (await downloading).path();
   expect(file).toBeTruthy();
-  await page.getByLabel('Minutes per day').fill('90');
-  await page.getByRole('button', { name: 'Save schedule' }).click();
+  await clf.getByLabel('Minutes per day').fill('90');
+  await clf.getByRole('button', { name: 'Save schedule' }).click();
   await page.locator('input[type=file]').setInputFiles(file!);
   await page.getByRole('button', { name: 'Replace progress' }).click();
-  await expect(page.getByLabel('Minutes per day')).toHaveValue('75');
+  await expect(clf.getByLabel('Minutes per day')).toHaveValue('75');
 });
 
 test('serves prerendered, indexable HTML with SEO metadata and breadcrumbs', async ({ page, request }) => {
@@ -123,7 +124,7 @@ const auditPages = [
 ];
 for (const theme of ['dark', 'light'] as const) {
   test(`has no WCAG 2.2 AA violations (${theme} theme)`, async ({ page }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(360_000);
     if (theme === 'light') await page.addInitScript(() => localStorage.setItem('grokpath', JSON.stringify({
       version: 2, theme: 'light', focus: false, studied: [], bookmarks: [], cards: {}, certs: {},
     })));

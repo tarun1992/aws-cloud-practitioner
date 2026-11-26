@@ -97,15 +97,15 @@ function SortStep({ step, id }: { step: Extract<Step, { kind: 'sort' }>; id: str
   </div>;
 }
 
-function SliderStep({ step }: { step: Extract<Step, { kind: 'slider' }> }) {
+function SliderStep({ step, id }: { step: Extract<Step, { kind: 'slider' }>; id: string }) {
   const [value, setValue] = useState(step.initial);
   const stop = step.stops.find((s) => value <= s.max) ?? step.stops[step.stops.length - 1];
   return <div className="stack">
     <p>{step.prompt}</p>
     <div className="tutorial-slider">
-      <span id={`${step.title}-label`}>{step.label}: <strong>{value}</strong></span>
+      <span id={`${id}-label`}>{step.label}: <strong>{value}</strong></span>
       <Slider value={value} min={step.min} max={step.max} step={step.step} marks onChange={(_, v) => setValue(v as number)}
-        aria-labelledby={`${step.title}-label`} getAriaValueText={(v) => `${v}: ${step.stops.find((s) => v <= s.max)?.title ?? ''}`} />
+        aria-labelledby={`${id}-label`} getAriaValueText={(v) => `${v}: ${step.stops.find((s) => v <= s.max)?.title ?? ''}`} />
     </div>
     <Feedback tone={stop.tone}><strong>{stop.title}</strong> {stop.text}</Feedback>
   </div>;
@@ -231,7 +231,7 @@ function StepView({ step, id }: { step: Step; id: string }) {
     case 'quiz': return <QuizStep step={step} id={id} />;
     case 'order': return <OrderStep step={step} id={id} />;
     case 'sort': return <SortStep step={step} id={id} />;
-    case 'slider': return <SliderStep step={step} />;
+    case 'slider': return <SliderStep step={step} id={id} />;
     case 'toggles': return <TogglesStep step={step} />;
     case 'widget': { const Widget = widgets[step.widget]; return <><p>{step.prompt}</p><Widget /></>; }
   }
