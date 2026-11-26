@@ -18,13 +18,13 @@ IDs are exact keys from [`concepts.ts`](src/data/concepts.ts) or [`services.ts`]
 |---|---:|---|
 | Domain 1 (24%) | 4 tasks · 6 K · 12 S | 4 / 0 / 0 tasks; 18 / 0 / 0 bullets |
 | Domain 2 (30%) | 4 tasks · 10 K · 21 S | 4 / 0 / 0 tasks; 31 / 0 / 0 bullets |
-| Domain 3 (34%) | 8 tasks · 21 K · 37 S | 7 / 1 / 0 tasks; 57 / 1 / 0 bullets |
+| Domain 3 (34%) | 8 tasks · 21 K · 37 S | 8 / 0 / 0 tasks; 58 / 0 / 0 bullets |
 | Domain 4 (12%) | 3 tasks · 10 K · 18 S | 3 / 0 / 0 tasks; 28 / 0 / 0 bullets |
 | Technologies and concepts | 29 items | 29 / 0 / 0 |
 | In-scope service list | 111 lines in 19 groups | 111 / 0 / 0 |
 | Out-of-scope service list | 48 lines in 17 groups | Excluded, not gaps |
 
-Across the four domains: **19 tasks, 47 knowledge bullets, and 88 skill bullets**. The matrix maps **196 academy IDs** (85 concepts and 111 services), including supplemental lessons. No individually named exam-guide example is missing from this audit. The one partial bullet is a breadth gap: the guide asks learners to distinguish S3 storage classes but doesn't enumerate them in that bullet. The product documentation names classes beyond those taught by the academy.
+Across the four domains: **19 tasks, 47 knowledge bullets, and 88 skill bullets**. The matrix maps **197 academy IDs** (86 concepts and 111 services), including supplemental lessons. No individually named exam-guide example is missing from this audit, and every in-scope service has a dedicated lesson. S3 storage classes cover all eight current general-purpose and archive classes, including S3 Express One Zone. Only the niche S3 on Outposts class and the deprecated Reduced Redundancy Storage are left out.
 
 ## Domain 1 — Cloud concepts (24%)
 
@@ -184,13 +184,13 @@ Source: [AWS Domain 3][d3].
 | S3 | Recognize Amazon Route 53 as a DNS and domain service | `vpc-connectivity`, `route-53` |
 | S4 | Choose AWS VPN or AWS Direct Connect for connectivity | `vpc-connectivity`, `vpn`, `site-to-site-vpn`, `client-vpn`, `direct-connect` |
 
-### 3.6 — Select storage services · Partial
+### 3.6 — Select storage services
 
 | Item | Coverage target, including named examples | Academy IDs |
 |---|---|---|
 | K1 | Identify AWS object, block, file, hybrid, and data protection options | `s3-object-storage`, `block-file-hybrid-storage`, `storage-lifecycle-backup`; see Storage below |
 | S1 | Identify use cases for object storage such as assets, logs, backups, and data lakes | `s3-object-storage`, `s3` |
-| S2 | **Partial:** Compare S3 classes by access, resiliency, and retrieval. Seven classes are taught. The [S3 reference][s3-classes] also lists S3 Express One Zone, the S3 Outposts class, and Reduced Redundancy Storage (not recommended); no matching academy content was found for these three. The exam-guide bullet names no specific classes. | `s3-standard`, `s3-standard-ia`, `s3-one-zone-ia`, `s3-intelligent-tiering`, `s3-glacier-instant`, `s3-glacier-flexible`, `s3-glacier-deep` |
+| S2 | Compare S3 classes by access pattern, resiliency, latency, and retrieval. Eight classes are taught, including S3 Express One Zone. The [S3 reference][s3-classes] also lists the S3 Outposts class and Reduced Redundancy Storage (not recommended); both are outside practitioner scope. | `s3-standard`, `s3-express-one-zone`, `s3-standard-ia`, `s3-one-zone-ia`, `s3-intelligent-tiering`, `s3-glacier-instant`, `s3-glacier-flexible`, `s3-glacier-deep` |
 | S3 | Compare persistent Amazon EBS volumes and host-local instance store | `block-file-hybrid-storage`, `ebs` |
 | S4 | Identify file storage from Amazon EFS and Amazon FSx | `block-file-hybrid-storage`, `efs`, `fsx` |
 | S5 | Recognize cached file access through AWS Storage Gateway | `block-file-hybrid-storage`, `storage-gateway` |
