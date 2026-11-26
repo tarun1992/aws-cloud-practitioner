@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+﻿import { useEffect, useMemo, useState } from "react";
 import { Alert, Button, MenuItem, TextField } from "@mui/material";
 import { Link, useSearchParams } from "react-router-dom";
 import {
@@ -9,7 +9,9 @@ import {
   services,
   shuffled,
 } from "./data/bank";
-import { domains, type Entry, type Question } from "./data/schema";
+import { useCert } from "./cert";
+import type { Entry, Question } from "./data/schema";
+import { paths } from "./paths";
 import { EntryArt } from "./Learn";
 import {
   isMastered,
@@ -30,6 +32,7 @@ const modes = [
 ] as const;
 export function Flashcards() {
   const { progress, update } = useProgress();
+  const { cert } = useCert();
   const [params, setParams] = useSearchParams();
   const targeted = params.get("card");
   const [domain, setDomain] = useState("");
@@ -48,7 +51,7 @@ export function Flashcards() {
     const timer = window.setInterval(() => setNow(Date.now()), 30_000);
     return () => clearInterval(timer);
   }, []);
-  const eligible = (mode === modes[2] ? services : catalogue).filter(
+  const eligible = (mode === modes[2] ? services : cert.entries).filter(
     (entry) =>
       (!domain || String(entry.domain) === domain) &&
       (!category || entry.category === category) &&
@@ -143,7 +146,7 @@ export function Flashcards() {
           }}
         >
           <MenuItem value="">All domains</MenuItem>
-          {domains.map((d) => (
+          {cert.domains.map((d) => (
             <MenuItem key={d.id} value={d.id}>
               {d.title}
             </MenuItem>
@@ -262,7 +265,7 @@ export function Flashcards() {
             >
               {bookmark ? "Remove bookmark" : "Bookmark card"}
             </Button>
-            {revealed && <Go to={`/learn/${entry.id}`}>Open lesson</Go>}
+            {revealed && <Go to={paths.entry(entry.id)}>Open lesson</Go>}
           </div>
         </>
       ) : (
@@ -535,6 +538,7 @@ function exercises(mode: GameMode, seed: number): Round[] {
 }
 
 export function Games() {
+  const { to } = useCert();
   const [params, setParams] = useSearchParams();
   const active = gameModes.find(([mode]) => mode === params.get("mode"));
   const { progress } = useProgress();
@@ -562,7 +566,7 @@ export function Games() {
           <Link
             className="panel entry-card"
             key={id}
-            to={`/games?mode=${id}`}
+            to={to(`games?mode=${id}`)}
             onClick={(event) => {
               if (
                 !event.ctrlKey &&
@@ -586,6 +590,7 @@ export function Games() {
 
 function Game({ active }: { active: (typeof gameModes)[number] }) {
   const { update } = useProgress();
+  const { to } = useCert();
   const [mode, title, lead] = active;
   const [seed, setSeed] = useState(() => Date.now() >>> 0);
   const [index, setIndex] = useState(0);
@@ -641,7 +646,7 @@ function Game({ active }: { active: (typeof gameModes)[number] }) {
         eyebrow="Challenge arcade"
         title={title}
         lead={lead}
-        action={<Go to="/games">All games</Go>}
+        action={<Go to={to("games")}>All games</Go>}
       />
       {timed && !endAt ? (
         <div className="panel">
@@ -737,7 +742,7 @@ function Game({ active }: { active: (typeof gameModes)[number] }) {
                 {round.question.related
                   .filter((id) => byId.has(id))
                   .map((id) => (
-                    <Go key={id} to={`/learn/${id}`}>
+                    <Go key={id} to={paths.entry(id)}>
                       Review {byId.get(id)?.name}
                     </Go>
                   ))}

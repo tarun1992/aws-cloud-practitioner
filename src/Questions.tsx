@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+﻿import { useEffect, useMemo, useState } from "react";
 import {
   Alert,
   Button,
@@ -10,8 +10,10 @@ import {
   TextField,
 } from "@mui/material";
 import { Link, useSearchParams } from "react-router-dom";
-import { byId, examForms, isCorrect, questions } from "./data/bank";
-import { domains, taskSource, type Question } from "./data/schema";
+import { useCert } from "./cert";
+import { byId, isCorrect, makeExamForms } from "./data/bank";
+import type { Question } from "./data/schema";
+import { paths } from "./paths";
 import { makeAttempt, type MockResult, type Session } from "./progress";
 import { useProgress } from "./store";
 import { Empty, Go, PageTitle, Tags } from "./ui";
@@ -80,6 +82,7 @@ function Feedback({
   selected: number[];
 }) {
   const ok = isCorrect(question, selected);
+  const { cert } = useCert();
   return (
     <div className="feedback stack" aria-live="polite">
       <Alert severity={ok ? "success" : "warning"}>
@@ -105,7 +108,7 @@ function Feedback({
         <strong>Memory cue:</strong> {question.mnemonic}
         <br />
         <strong>Revise:</strong>{" "}
-        <a href={taskSource(question.task)} target="_blank" rel="noreferrer">
+        <a href={cert.taskUrl(question.task)} target="_blank" rel="noreferrer">
           {question.topic} / task {question.task} ↗
         </a>
       </p>
@@ -113,7 +116,7 @@ function Feedback({
         {question.related
           .filter((id) => byId.has(id))
           .map((id) => (
-            <Link key={id} to={`/learn/${id}`}>
+            <Link key={id} to={paths.entry(id)}>
               {byId.get(id)?.name}
             </Link>
           ))}
@@ -125,6 +128,7 @@ function Feedback({
 export function Practice() {
   const [params, setParams] = useSearchParams();
   const { progress, update } = useProgress();
+  const { cert, to } = useCert();
   const domain = params.get("domain") ?? "";
   const set = params.get("set");
   const target = params.get("question");
@@ -132,7 +136,7 @@ export function Practice() {
   const [snapshot] = useState(
     () => new Map(progress.attempts.map((a) => [a.id, a.ok])),
   );
-  const eligible = questions.filter(
+  const eligible = cert.questions.filter(
     (q) =>
       (!domain || String(q.domain) === domain) &&
       (!set || q.id.startsWith(`${set}-`)) &&
@@ -165,7 +169,7 @@ export function Practice() {
         title={missesOnly ? "Previously incorrect" : "Practice Questions"}
         lead={`${eligible.length} questions in this view. Answer first, then study the reasoning behind every option.`}
         action={
-          set || missesOnly ? <Go to="/practice">All questions</Go> : undefined
+          set || missesOnly ? <Go to={to("practice")}>All questions</Go> : undefined
         }
       />
       {!set && !missesOnly && (
@@ -183,7 +187,7 @@ export function Practice() {
           }}
         >
           <MenuItem value="">All domains</MenuItem>
-          {domains.map((d) => (
+          {cert.domains.map((d) => (
             <MenuItem key={d.id} value={d.id}>
               {d.title}
             </MenuItem>
@@ -247,7 +251,10 @@ export function Practice() {
 }
 
 export function Mocks() {
-  const forms = useMemo(examForms, []);
+  const { cert, to } = useCert();
+  const { mock } = cert;
+  const total = mock.scored + mock.unscored;
+  const forms = useMemo(() => makeExamForms(cert.questions, mock), [cert.questions, mock]);
   const { progress, update } = useProgress();
   const { session } = progress;
   const [review, setReview] = useState<MockResult | null>(null);
@@ -270,12 +277,9 @@ export function Mocks() {
   }, [session]);
   function finish(active: Session, at: number) {
     const items = forms[active.form].filter((item) => item.scored);
-    const reports: MockResult["domains"] = {
-      1: { correct: 0, total: 0 },
-      2: { correct: 0, total: 0 },
-      3: { correct: 0, total: 0 },
-      4: { correct: 0, total: 0 },
-    };
+    const reports: MockResult["domains"] = Object.fromEntries(
+      cert.domains.map((d) => [d.id, { correct: 0, total: 0 }]),
+    );
     const attempts = items.map(({ question }) => {
       const selected = active.answers[question.id] ?? [];
       const correct = isCorrect(question, selected);
@@ -317,8 +321,8 @@ export function Mocks() {
     return (
       <div className="stack">
         <PageTitle
-          eyebrow={`Mock exam ${session.form + 1} / CLF-C02`}
-          title={`Question ${session.index + 1} of 65`}
+          eyebrow={`Mock exam ${session.form + 1} / ${cert.code}`}
+          title={`Question ${session.index + 1} of ${total}`}
           lead={`${answered} answered · ${session.flags.length} flagged`}
           action={
             <output className="timer-display" aria-label="Time remaining">
@@ -344,7 +348,7 @@ export function Mocks() {
             Previous
           </Button>
           <Button
-            disabled={session.index === 64}
+            disabled={session.index === total - 1}
             onClick={() => change((s) => ({ ...s, index: s.index + 1 }))}
           >
             Next question
@@ -390,7 +394,7 @@ export function Mocks() {
         <Dialog open={confirm} onClose={() => setConfirm(false)}>
           <DialogTitle>Submit this mock?</DialogTitle>
           <DialogContent>
-            {65 - answered} unanswered. Unanswered scored items are marked
+            {total - answered} unanswered. Unanswered scored items are marked
             incorrect.
           </DialogContent>
           <DialogActions>
@@ -405,7 +409,7 @@ export function Mocks() {
   if (review) {
     const items = forms[review.form];
     const item = items[reviewIndex];
-    const weakest = [...domains].sort(
+    const weakest = [...cert.domains].sort(
       (a, b) =>
         review.domains[a.id].correct / review.domains[a.id].total -
         review.domains[b.id].correct / review.domains[b.id].total,
@@ -414,8 +418,8 @@ export function Mocks() {
       <div className="stack">
         <PageTitle
           eyebrow={`Mock exam ${review.form + 1} / Review`}
-          title={`${review.score} of 50 scored correct`}
-          lead={`${review.score * 2}% raw practice score. AWS's official scaled score is calculated differently.`}
+          title={`${review.score} of ${mock.scored} scored correct`}
+          lead={`${Math.round((review.score / mock.scored) * 100)}% raw practice score. AWS's official scaled score is calculated differently.`}
           action={
             <Button variant="outlined" onClick={() => setReview(null)}>
               Back to mock exams
@@ -423,7 +427,7 @@ export function Mocks() {
           }
         />
         <div className="card-grid">
-          {domains.map((d) => (
+          {cert.domains.map((d) => (
             <article className="panel" key={d.id}>
               <h2>{d.title}</h2>
               <p>
@@ -434,7 +438,7 @@ export function Mocks() {
         </div>
         <div className="panel inline spread">
           <strong>Start revising: {weakest.title}</strong>
-          <Go to={`/practice?domain=${weakest.id}`}>Practice weak domain</Go>
+          <Go to={to(`practice?domain=${weakest.id}`)}>Practice weak domain</Go>
         </div>
         <TextField
           className="domain-filter"
@@ -465,17 +469,17 @@ export function Mocks() {
   return (
     <div className="stack">
       <PageTitle
-        eyebrow="Exam prep / Timed practice"
+        eyebrow={`${cert.code} / Timed practice`}
         title="Mock Examinations"
-        lead="Four distinct forms. Each has 65 questions, 90 minutes and 50 scored items weighted to the exam guide."
+        lead={`${mock.forms} distinct forms. Each has ${total} questions, ${mock.minutes} minutes and ${mock.scored} scored items weighted to the exam guide.`}
       />
       <div className="card-grid">
         {forms.map((_, i) => (
           <article className="panel stack" key={i}>
             <h2>Mock exam {i + 1}</h2>
             <p className="muted">
-              12 cloud concepts / 15 security / 17 technology / 6 billing, plus
-              15 mixed unscored items.
+              {cert.domains.map((d) => `${mock.quota[d.id]} ${d.title.toLowerCase()}`).join(" / ")}, plus{" "}
+              {mock.unscored} mixed unscored items.
             </p>
             <Button
               variant="contained"
@@ -486,7 +490,7 @@ export function Mocks() {
                   ...p,
                   session: {
                     form: i,
-                    endsAt: at + 90 * 60_000,
+                    endsAt: at + mock.minutes * 60_000,
                     index: 0,
                     answers: {},
                     flags: [],
@@ -506,7 +510,7 @@ export function Mocks() {
             <div key={`${result.form}-${result.at}`} className="inline spread">
               <span>
                 Mock {result.form + 1} ·{" "}
-                {new Date(result.at).toLocaleDateString()} · {result.score}/50
+                {new Date(result.at).toLocaleDateString()} · {result.score}/{mock.scored}
               </span>
               <Button
                 onClick={() => {

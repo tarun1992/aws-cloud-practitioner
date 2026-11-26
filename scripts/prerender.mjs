@@ -9,9 +9,8 @@ const dist = 'dist';
 const base = process.env.BASE_PATH ?? '/';
 const site = (process.env.VITE_SITE_URL ?? 'http://localhost').replace(/\/+$/, '');
 const port = 4180;
-const skip = new Set(['/settings', '/weak']);
 
-// Keep the untouched SPA shell as GitHub Pages' fallback for any route not prerendered.
+// The untouched SPA shell becomes 404.html, so unknown URLs return a real 404 status but still render the app's not-found page.
 await copyFile(join(dist, 'index.html'), join(dist, '404.html'));
 
 const server = await preview({ base, preview: { port, strictPort: true, host: '127.0.0.1' } });
@@ -20,7 +19,8 @@ const browser = await chromium.launch();
 const context = await browser.newContext({ serviceWorkers: 'block' });
 const page = await context.newPage();
 
-const routes = [];
+const routes = []; // indexable routes for the sitemap
+let pages = 0;
 const seen = new Set(['/']);
 const queue = ['/'];
 try {
@@ -37,14 +37,16 @@ try {
       queue.push(path);
     }
     const notFound = await page.locator('main').getByText('does not exist').count();
-    if (notFound || skip.has(route)) continue;
+    if (notFound) continue;
+    const noindex = await page.locator('meta[name="robots"][content*="noindex"]').count();
     // Emotion injects rules via CSSOM, so its <style> tags serialize empty; drop them and let the client re-inject.
     await page.evaluate(() => document.querySelectorAll('style[data-emotion]').forEach((node) => node.remove()));
     const html = `<!doctype html>\n${await page.evaluate(() => document.documentElement.outerHTML)}`;
     const file = route === '/' ? join(dist, 'index.html') : join(dist, route.slice(1), 'index.html');
     await mkdir(dirname(file), { recursive: true });
     await writeFile(file, html);
-    routes.push(route);
+    pages++;
+    if (!noindex) routes.push(route);
   }
 } finally {
   await browser.close();
@@ -55,8 +57,8 @@ const today = new Date().toISOString().slice(0, 10);
 const url = (route) => `${site}${route === '/' ? '/' : `${route}/`}`;
 await writeFile(join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${routes.sort().map((route) => `  <url><loc>${url(route)}</loc><lastmod>${today}</lastmod><priority>${route === '/' ? '1.0' : route.startsWith('/learn/') ? '0.8' : '0.6'}</priority></url>`).join('\n')}
+${routes.sort().map((route) => `  <url><loc>${url(route)}</loc><lastmod>${today}</lastmod><priority>${route === '/' ? '1.0' : /^\/(services|concepts|compare)\/./.test(route) || /^\/certifications\/[^/]+$/.test(route) ? '0.8' : '0.6'}</priority></url>`).join('\n')}
 </urlset>
 `);
 await writeFile(join(dist, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${site}/sitemap.xml\n`);
-console.log(`Prerendered ${routes.length} pages; sitemap at ${site}/sitemap.xml`);
+console.log(`Prerendered ${pages} pages (${routes.length} indexable); sitemap at ${site}/sitemap.xml`);

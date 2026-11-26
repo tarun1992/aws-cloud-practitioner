@@ -4,13 +4,13 @@ Audited 2026-11-26 against the [official exam guide][guide] and its [revision hi
 
 ## How to use the matrix
 
-Every backticked **academy ID** in an evidence column expands to three direct, app-relative routes:
+Every backticked **academy ID** in an evidence column expands to three direct routes on [cloud-academy.pages.dev](https://cloud-academy.pages.dev/):
 
 | Surface | Route pattern | Example |
 |---|---|---|
-| Lesson | `/learn/{id}` | [/learn/shared-responsibility](/learn/shared-responsibility) |
-| Flashcard | `/flashcards?card={id}` | [/flashcards?card=shared-responsibility](/flashcards?card=shared-responsibility) |
-| Recall question | `/practice?question=recall-{id}` | [/practice?question=recall-shared-responsibility](/practice?question=recall-shared-responsibility) |
+| Lesson | `/services/{id}` or `/concepts/{id}` | [/concepts/shared-responsibility](https://cloud-academy.pages.dev/concepts/shared-responsibility/) |
+| Flashcard | `/certifications/clf-c02/flashcards?card={id}` | [/certifications/clf-c02/flashcards?card=shared-responsibility](https://cloud-academy.pages.dev/certifications/clf-c02/flashcards?card=shared-responsibility) |
+| Recall question | `/certifications/clf-c02/practice?question=recall-{id}` | [/certifications/clf-c02/practice?question=recall-shared-responsibility](https://cloud-academy.pages.dev/certifications/clf-c02/practice?question=recall-shared-responsibility) |
 
 IDs are exact keys from [`concepts.ts`](src/data/concepts.ts) or [`services.ts`](src/data/services.ts). [`bank.ts`](src/data/bank.ts) generates one `recall-` question per key. A mapped entry teaches the point in its content; its flashcard and question are entry-level review, not a separate assessment of every clause. Applied questions are not counted. `K` and `S` are the guide's knowledge and skill bullets, numbered in source order within each task; the task headings map via their child rows. Bold **Partial** identifies the missing material; a name alone or a related service is not evidence that an example is taught. Otherwise the row has matching content at practitioner depth.
 

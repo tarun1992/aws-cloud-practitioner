@@ -3,38 +3,40 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useState,
   type ReactNode,
   type SetStateAction,
 } from "react";
 import { Alert } from "@mui/material";
-import { fresh, isProgress, KEY, type Progress } from "./progress";
+import { CertContext } from "./cert";
+import { freshStore, KEY, LEGACY_KEY, mergeInto, readProgress, viewOf, type Progress, type Stored } from "./progress";
 
 const Store = createContext<{
-  progress: Progress;
-  update: (action: SetStateAction<Progress>) => void;
+  stored: Stored;
+  setStored: (action: SetStateAction<Stored>) => void;
 } | null>(null);
 
 function restore() {
   let saved: string | null;
   try {
-    saved = localStorage.getItem(KEY);
+    saved = localStorage.getItem(KEY) ?? localStorage.getItem(LEGACY_KEY);
   } catch {
     return {
-      progress: fresh(),
+      stored: freshStore(),
       warning:
         "Browser storage is unavailable. Export progress before closing this tab.",
     };
   }
-  if (saved === null) return { progress: fresh(), warning: "" };
+  if (saved === null) return { stored: freshStore(), warning: "" };
   try {
-    const data: unknown = JSON.parse(saved);
-    if (isProgress(data)) return { progress: data, warning: "" };
+    const data = readProgress(JSON.parse(saved));
+    if (data) return { stored: data, warning: "" };
   } catch (error) {
     if (!(error instanceof SyntaxError)) throw error;
   }
   return {
-    progress: fresh(),
+    stored: freshStore(),
     warning:
       "Saved progress could not be read. You can import a valid backup. New activity will save a fresh copy.",
   };
@@ -42,25 +44,25 @@ function restore() {
 
 export function ProgressStore({ children }: { children: ReactNode }) {
   const [initial] = useState(restore);
-  const [progress, setProgress] = useState(initial.progress);
+  const [stored, setState] = useState(initial.stored);
   const [dirty, setDirty] = useState(false);
   const [warning, setWarning] = useState(initial.warning);
-  const update = useCallback((action: SetStateAction<Progress>) => {
+  const setStored = useCallback((action: SetStateAction<Stored>) => {
     setDirty(true);
-    setProgress(action);
+    setState(action);
   }, []);
   useEffect(() => {
     if (!dirty) return;
     try {
-      localStorage.setItem(KEY, JSON.stringify(progress));
+      localStorage.setItem(KEY, JSON.stringify(stored));
     } catch {
       setWarning(
         "Progress could not be saved to this browser. Export a backup from Settings.",
       );
     }
-  }, [dirty, progress]);
+  }, [dirty, stored]);
   return (
-    <Store.Provider value={{ progress, update }}>
+    <Store.Provider value={{ stored, setStored }}>
       {warning && (
         <Alert severity="warning" onClose={() => setWarning("")}>
           {warning}
@@ -71,8 +73,23 @@ export function ProgressStore({ children }: { children: ReactNode }) {
   );
 }
 
+/**
+ * Progress for the active certification (from CertContext), merged with learning shared across certifications.
+ * `update` accepts the merged view and writes each part back to the right place.
+ */
 export function useProgress() {
   const store = useContext(Store);
   if (!store) throw new Error("ProgressStore is missing");
-  return store;
+  const { stored, setStored } = store;
+  const certId = useContext(CertContext).id;
+  const progress = useMemo(() => viewOf(stored, certId), [stored, certId]);
+  const update = useCallback(
+    (action: SetStateAction<Progress>) =>
+      setStored((current) => {
+        const view = viewOf(current, certId);
+        return mergeInto(current, certId, typeof action === "function" ? action(view) : action);
+      }),
+    [setStored, certId],
+  );
+  return { progress, update, stored, replaceAll: setStored };
 }

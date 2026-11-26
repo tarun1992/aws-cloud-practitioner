@@ -1,7 +1,8 @@
-import { useEffect, useState } from 'react';
+﻿import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button, Chip, FormControlLabel, Slider, Switch } from '@mui/material';
 import { Go, Icon, PageTitle } from './ui';
+import { paths } from './paths';
 import './Playground.css';
 
 const labs = [
@@ -661,7 +662,7 @@ function Marketplace() {
 function ServiceCard({ id, name, icon, detail }: { id: string; name: string; icon: string; detail: string }) {
   return <div className="pg-service">
     <Icon name={icon} size={19} />
-    <Go to={`/learn/${id}`}>{name}</Go>
+    <Go to={paths.entry(id)}>{name}</Go>
     <p>{detail}</p>
   </div>;
 }

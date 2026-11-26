@@ -1,27 +1,31 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
+
+const hub = '/certifications/clf-c02';
 
 test('opens a service, studies and bookmarks it, answers and persists progress', async ({ page }) => {
   await page.goto('/services');
   await page.getByRole('textbox', { name: 'Search lessons' }).fill('Elastic Block Store');
   await page.getByRole('link', { name: /Amazon Elastic Block Store/ }).first().click();
+  await expect(page).toHaveURL(/\/services\/ebs$/);
   await expect(page.getByRole('heading', { level: 1 })).toContainText('Elastic Block Store');
   await page.getByRole('button', { name: 'Mark lesson studied' }).click();
   await page.getByRole('link', { name: 'Recall card' }).click();
   await page.getByRole('button', { name: 'Bookmark card' }).click();
   await page.getByRole('button', { name: /Click to reveal/ }).click();
   await page.getByRole('button', { name: 'Unsure', exact: true }).click();
-  await page.goto('/practice?question=recall-ebs');
+  await page.goto(`${hub}/practice?question=recall-ebs`);
   await page.getByRole('radio', { name: /Amazon Elastic Block Store/ }).check();
   await page.getByRole('button', { name: 'Check answer' }).click();
   await expect(page.getByText('Correct!', { exact: true })).toBeVisible();
   await page.reload();
-  await page.goto('/learn/ebs');
+  await page.goto('/services/ebs');
   await expect(page.getByRole('button', { name: 'Unmark studied' })).toBeVisible();
   await expect(page.getByRole('button', { name: 'Remove bookmark' })).toBeVisible();
 });
 
 test('flags, resumes and submits a weighted mock', async ({ page }) => {
-  await page.goto('/mocks');
+  await page.goto(`${hub}/mocks`);
   await page.getByRole('button', { name: 'Start mock 1' }).click();
   await page.getByRole('button', { name: 'Flag for review' }).click();
   await page.getByRole('button', { name: 'Next question' }).click();
@@ -39,8 +43,10 @@ test('mobile navigation, city recall and the playable architecture lab', async (
   await page.goto('/');
   await page.getByRole('button', { name: 'Toggle navigation' }).click();
   await page.getByRole('link', { name: 'Memory City', exact: true }).click();
-  await page.getByRole('button', { name: 'Hide labels' }).click();
-  await expect(page.getByRole('button', { name: 'Show labels' })).toBeVisible();
+  await expect(page).toHaveURL(/\/memory-city$/);
+  const labels = page.getByRole('button', { name: 'Hide labels' });
+  await labels.click();
+  await expect(labels).toHaveAttribute('aria-pressed', 'true');
   await page.goto('/playground');
   await page.getByRole('button', { name: /Traffic & autoscaling/ }).click();
   const traffic = page.getByRole('slider', { name: /Incoming traffic/ });
@@ -55,7 +61,7 @@ test('production assets support offline visited and deep routes', async ({ page,
   await page.evaluate(async () => { await navigator.serviceWorker.ready; });
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
   await context.setOffline(true);
-  await page.goto('/learn/cloudtrail');
+  await page.goto('/services/cloudtrail');
   await expect(page.getByRole('heading', { level: 1 })).toContainText('CloudTrail');
 });
 
@@ -74,3 +80,41 @@ test('settings save, export and re-import a valid progress file', async ({ page 
   await page.getByRole('button', { name: 'Replace progress' }).click();
   await expect(page.getByLabel('Minutes per day')).toHaveValue('75');
 });
+
+test('serves prerendered, indexable HTML with SEO metadata and breadcrumbs', async ({ page, request }) => {
+  const html = await (await request.get('/services/s3/')).text();
+  expect(html).toContain('<h1');
+  expect(html).toMatch(/<title>Amazon S3 Explained Visually \| Cloud Visual Academy<\/title>/);
+  expect(html).toMatch(/<link rel="canonical" href="[^"]*\/services\/s3\/">/);
+  expect(html).toContain('"@type":"BreadcrumbList"');
+  expect(html).toContain('"@type":"LearningResource"');
+  const sitemap = await (await request.get('/sitemap.xml')).text();
+  expect(sitemap).toContain('/certifications/clf-c02/</loc>');
+  expect(sitemap).not.toContain('/settings/');
+  await page.goto('/services/s3');
+  const crumbs = page.getByRole('navigation', { name: 'Breadcrumb' });
+  await expect(crumbs.getByRole('link', { name: 'AWS services' })).toBeVisible();
+  await expect(crumbs.locator('[aria-current="page"]')).toHaveText('Amazon S3');
+});
+
+const auditPages = [
+  '/', '/certifications', hub, `${hub}/domain/2`, `${hub}/practice`, `${hub}/mocks`, `${hub}/flashcards`, `${hub}/games`,
+  `${hub}/revision`, `${hub}/cheat-sheets`, `${hub}/planner`, '/services', '/services/s3', '/concepts/shared-responsibility',
+  '/compare', '/compare/ec2-lambda-fargate', '/memory-city', '/playground', '/settings',
+];
+for (const theme of ['dark', 'light'] as const) {
+  test(`has no WCAG 2.2 AA violations (${theme} theme)`, async ({ page }) => {
+    test.setTimeout(120_000);
+    if (theme === 'light') await page.addInitScript(() => localStorage.setItem('cloud-visual-academy', JSON.stringify({
+      version: 2, theme: 'light', focus: false, studied: [], bookmarks: [], cards: {}, certs: {},
+    })));
+    const failures: string[] = [];
+    for (const path of auditPages) {
+      await page.goto(path);
+      await page.locator('main h1').first().waitFor();
+      const { violations } = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa']).analyze();
+      for (const v of violations) failures.push(`${path} · ${v.id} (${v.impact}): ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`);
+    }
+    expect(failures, failures.join('\n')).toEqual([]);
+  });
+}

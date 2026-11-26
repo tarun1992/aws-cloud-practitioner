@@ -1,89 +1,177 @@
 import { useEffect } from 'react';
 import { useLocation } from 'react-router-dom';
-import { byId } from './data/bank';
+import { certificationById, certifications, type Certification } from './certifications';
+import { byId, concepts, services } from './data/bank';
 import { comparisons } from './data/comparisons';
-import { domains } from './data/schema';
+import { comparisonBySlug, paths } from './paths';
+import { site } from './site';
 
-export type PageMeta = { title: string; description: string; noindex?: boolean; schema?: Record<string, unknown> };
-
-const brand = 'AWS Cloud Practitioner (CLF-C02) Free Study Guide';
-const fallback = 'Free, interactive AWS Certified Cloud Practitioner (CLF-C02) prep: visual lessons, service comparisons, flashcards, practice questions and mock exams. No sign-up.';
-
-const pages: Record<string, Omit<PageMeta, 'schema'>> = {
-  '/': { title: brand, description: fallback },
-  '/planner': { title: 'CLF-C02 Study Planner – Free AWS Cloud Practitioner Schedule', description: 'Plan your AWS Cloud Practitioner exam preparation by date and domain weight, with daily lesson and review targets.' },
-  '/services': { title: 'AWS Service Encyclopedia for Cloud Practitioner (CLF-C02)', description: 'Every AWS service on the CLF-C02 exam explained in plain language, with analogies, mnemonics, exam clue words and look-alike services.' },
-  '/city': { title: 'AWS Memory City – Visual Way to Remember AWS Services', description: 'Learn AWS services as buildings in a city: storage warehouses, security checkpoints and migration airports. Hide labels to test recall.' },
-  '/playground': { title: 'AWS Architecture Playground – Interactive Cloud Simulations', description: 'Build simple AWS architectures and see how compute, storage, networking and security services fit together for the CLF-C02 exam.' },
-  '/comparisons': { title: 'AWS Service Comparisons – EC2 vs Lambda, S3 vs EBS and More', description: 'Side-by-side comparisons of commonly confused AWS services, with decision signals and practice questions for the Cloud Practitioner exam.' },
-  '/flashcards': { title: 'Free AWS Cloud Practitioner Flashcards (CLF-C02)', description: 'Spaced-repetition flashcards for every CLF-C02 service and concept. Progress is saved in your browser.' },
-  '/games': { title: 'AWS Learning Games – Practise CLF-C02 Services Interactively', description: 'Matching and recall games that help you tell AWS services apart before the Cloud Practitioner exam.' },
-  '/practice': { title: 'Free AWS Cloud Practitioner Practice Questions (CLF-C02)', description: 'Scenario-based CLF-C02 practice questions with explanations for every answer option, filterable by domain and task.' },
-  '/mocks': { title: 'Free AWS Cloud Practitioner Mock Exams (CLF-C02)', description: 'Timed mock exams modelled on the CLF-C02 format, with scoring by domain and a review of every answer.' },
-  '/revision': { title: 'AWS Cloud Practitioner Rapid Revision Notes', description: 'Last-minute CLF-C02 revision: key definitions, mnemonics and service distinctions on one page.' },
-  '/cheat-sheets': { title: 'AWS Cloud Practitioner Cheat Sheets (Printable, CLF-C02)', description: 'Printable CLF-C02 cheat sheets covering cloud concepts, security, core services, pricing and support plans.' },
-  '/weak': { title: 'My Weak Topics – CLF-C02 Study Space', description: fallback, noindex: true },
-  '/settings': { title: 'Settings – CLF-C02 Study Space', description: fallback, noindex: true },
-};
+export type Crumb = { name: string; path: string };
+export type PageMeta = { title: string; description: string; crumbs: Crumb[]; noindex?: boolean; schema?: Record<string, unknown>[] };
 
 const clip = (text: string, max = 158) => text.length <= max ? text : `${text.slice(0, max - 1).replace(/\s+\S*$/, '')}…`;
+const titled = (title: string) => `${title} | ${site.name}`;
+const home: Crumb = { name: 'Home', path: paths.home };
+const certsCrumb: Crumb = { name: 'Certifications', path: paths.certifications };
+
+/** Absolute URL for an in-app path; canonical URLs always end with "/" to match the prerendered folders. */
+export function absolute(path: string, origin = site.url ?? '') {
+  const clean = path.replace(/\/+$/, '');
+  return `${origin}${clean}/`;
+}
+
+const organization = { '@type': 'Organization', name: site.name, url: absolute('/') };
+
+function courseSchema(cert: Certification) {
+  return {
+    '@type': 'Course', name: `${cert.name} (${cert.code}) – free study guide`, description: cert.summary,
+    url: absolute(paths.cert(cert.id)), provider: organization, isAccessibleForFree: true, inLanguage: 'en',
+    educationalLevel: cert.level === 'Foundational' ? 'Beginner' : 'Intermediate',
+    teaches: cert.domains.map((d) => d.title),
+    educationalCredentialAwarded: cert.name,
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD', category: 'Free' },
+    hasCourseInstance: { '@type': 'CourseInstance', courseMode: 'Online', courseWorkload: 'PT20H' },
+  };
+}
+
+const certPages: Record<string, (c: Certification) => { name: string; title: string; description: string; noindex?: boolean }> = {
+  planner: (c) => ({ name: 'Study planner', title: `${c.code} Study Planner – Free ${c.shortName} Schedule`, description: `Plan your ${c.name} preparation by exam date and domain weight, with daily lesson and review targets.` }),
+  practice: (c) => ({ name: 'Practice questions', title: `Free ${c.shortName} Practice Questions (${c.code})`, description: `${c.questions.length}+ scenario-based ${c.code} practice questions with an explanation for every answer option, filterable by exam domain.` }),
+  mocks: (c) => ({ name: 'Mock exams', title: `Free ${c.shortName} Mock Exams (${c.code})`, description: `${c.mock.forms} timed ${c.code} mock exams in the real format: ${c.mock.scored + c.mock.unscored} questions in ${c.mock.minutes} minutes, scored by domain with a review of every answer.` }),
+  flashcards: (c) => ({ name: 'Flashcards', title: `Free ${c.shortName} Flashcards (${c.code})`, description: `Spaced-repetition flashcards for every ${c.code} service and concept. Progress is saved in your browser.` }),
+  games: (c) => ({ name: 'Learning games', title: `${c.shortName} Learning Games (${c.code})`, description: `Matching and recall games that help you tell AWS services apart before the ${c.code} exam.` }),
+  revision: (c) => ({ name: 'Rapid revision', title: `${c.shortName} Rapid Revision Notes (${c.code})`, description: `Last-minute ${c.code} revision: key definitions, exam keywords, mnemonics and service distinctions on one page.` }),
+  'cheat-sheets': (c) => ({ name: 'Cheat sheets', title: `${c.shortName} Cheat Sheets – Printable (${c.code})`, description: `Printable one-page ${c.code} cheat sheets for each exam domain: definitions, memory tricks, clue words and look-alikes.` }),
+  weak: (c) => ({ name: 'Weak topics', title: `My Weak Topics – ${c.code}`, description: c.summary, noindex: true }),
+};
+
+function certMeta(cert: Certification, rest: string[]): PageMeta | null {
+  const hub: Crumb = { name: cert.code, path: paths.cert(cert.id) };
+  const [section, id] = rest;
+  if (!section) return {
+    title: titled(`${cert.name} (${cert.code}) – Free Study Guide`),
+    description: clip(`Free, interactive ${cert.code} prep: ${cert.domains.length} exam domains, visual lessons, ${cert.questions.length}+ practice questions and ${cert.mock.forms} mock exams. ${cert.summary}`),
+    crumbs: [home, certsCrumb, hub], schema: [courseSchema(cert)],
+  };
+  if (section === 'domain') {
+    const d = cert.domains.find((item) => String(item.id) === id);
+    return d ? {
+      title: titled(`${cert.code} Domain ${d.id}: ${d.title} (${d.weight}%)`),
+      description: clip(`Study ${cert.name} Domain ${d.id}, ${d.title} (${d.weight}% of scored content). ${d.summary}`),
+      crumbs: [home, certsCrumb, hub, { name: `Domain ${d.id}`, path: paths.cert(cert.id, `domain/${d.id}`) }],
+    } : null;
+  }
+  const page = certPages[section]?.(cert);
+  return page && !id ? { title: titled(page.title), description: page.description, noindex: page.noindex,
+    crumbs: [home, certsCrumb, hub, { name: page.name, path: paths.cert(cert.id, section) }] } : null;
+}
+
+function lessonMeta(id: string, kind: 'service' | 'concept'): PageMeta | null {
+  const entry = byId.get(id);
+  if (!entry || entry.kind !== kind) return null;
+  const listing: Crumb = kind === 'service' ? { name: 'AWS services', path: paths.services } : { name: 'Cloud concepts', path: paths.concepts };
+  return {
+    title: titled(`${entry.name} Explained Visually`),
+    description: clip(`${entry.name}: ${entry.definition} ${entry.analogy}`),
+    crumbs: [home, listing, { name: entry.name, path: paths.entry(id) }],
+    schema: [{
+      '@type': 'LearningResource', name: `${entry.name} explained`, description: entry.definition, url: absolute(paths.entry(id)),
+      learningResourceType: 'Lesson', educationalLevel: 'Beginner', isAccessibleForFree: true, inLanguage: 'en',
+      teaches: entry.name, keywords: entry.keywords.join(', '), provider: organization,
+      educationalAlignment: certifications.filter((c) => c.entries.includes(entry)).map((c) => ({
+        '@type': 'AlignmentObject', alignmentType: 'educationalSubject', targetName: `${c.name} (${c.code}) task ${entry.task}`, targetUrl: c.taskUrl(entry.task),
+      })),
+    }],
+  };
+}
 
 export function metaFor(pathname: string): PageMeta {
   const path = pathname.replace(/\/+$/, '') || '/';
-  if (pages[path]) return pages[path];
-  const [, section, id] = path.split('/');
-  if (section === 'domain') {
-    const d = domains.find((item) => String(item.id) === id);
-    if (d) return {
-      title: `CLF-C02 Domain ${d.id}: ${d.title} (${d.weight}%) – Free Study Notes`,
-      description: `Study every task in AWS Cloud Practitioner Domain ${d.id}, ${d.title}, which is ${d.weight}% of scored exam content. Visual lessons and practice.`,
-    };
+  const [, section, id, ...rest] = path.split('/');
+  const notFound: PageMeta = { title: titled('Page not found'), description: site.description, crumbs: [home], noindex: true };
+  switch (section) {
+    case undefined: case '':
+      return {
+        title: `${site.name} – Free AWS Certification Study Guides`, description: site.description, crumbs: [],
+        schema: [{ '@type': 'WebSite', name: site.name, url: absolute('/'), description: site.description, publisher: organization }],
+      };
+    case 'certifications': {
+      if (!id) return {
+        title: titled('Free AWS Certification Study Guides'), crumbs: [home, certsCrumb],
+        description: `Free interactive study guides for AWS certifications, starting with ${certifications.map((c) => `${c.name} (${c.code})`).join(', ')}.`,
+        schema: [{ '@type': 'ItemList', itemListElement: certifications.map((c, i) => ({ '@type': 'ListItem', position: i + 1, url: absolute(paths.cert(c.id)), name: c.name })) }],
+      };
+      const cert = certificationById.get(id);
+      return (cert && certMeta(cert, rest)) ?? notFound;
+    }
+    case 'services':
+      return id ? lessonMeta(id, 'service') ?? notFound : {
+        title: titled('AWS Service Encyclopedia – Every Service Explained Visually'), crumbs: [home, { name: 'AWS services', path: paths.services }],
+        description: `${services.length} AWS services explained in plain language, with analogies, mnemonics, exam clue words and the look-alike services they are confused with.`,
+      };
+    case 'concepts':
+      return id ? lessonMeta(id, 'concept') ?? notFound : {
+        title: titled('Cloud Concept Library – Core AWS Ideas Explained'), crumbs: [home, { name: 'Cloud concepts', path: paths.concepts }],
+        description: `${concepts.length} core cloud concepts, from shared responsibility and high availability to pricing models and support plans, explained visually.`,
+      };
+    case 'compare': {
+      const listing: Crumb = { name: 'Comparisons', path: paths.compare() };
+      if (!id) return {
+        title: titled('AWS Service Comparisons – EC2 vs Lambda, S3 vs EBS and More'), crumbs: [home, listing],
+        description: `${comparisons.length} side-by-side comparisons of commonly confused AWS services, with decision trees and practice questions.`,
+      };
+      const lab = comparisonBySlug(id);
+      return lab ? {
+        title: titled(`${lab.title}: Differences and When to Use Each`), crumbs: [home, listing, { name: lab.title, path: paths.compare(lab.id) }],
+        description: clip(`${lab.title}: when to choose each, with a decision tree and practice questions. ${lab.mnemonic}`),
+        schema: [{ '@type': 'LearningResource', name: lab.title, url: absolute(paths.compare(lab.id)), learningResourceType: 'Comparison', isAccessibleForFree: true, inLanguage: 'en', provider: organization }],
+      } : notFound;
+    }
+    case 'memory-city':
+      return { title: titled('AWS Memory City – A Visual Way to Remember AWS Services'), crumbs: [home, { name: 'Memory City', path: paths.memoryCity }],
+        description: 'Learn AWS services as buildings in a city: storage warehouses, security checkpoints and migration airports. Hide the labels to test your recall.' };
+    case 'playground':
+      return { title: titled('AWS Architecture Playground – Interactive Cloud Simulations'), crumbs: [home, { name: 'Architecture Playground', path: paths.playground }],
+        description: 'Interactive simulations that show how AWS compute, storage, networking and security services work together, from autoscaling to event-driven designs.' };
+    case 'settings':
+      return { title: titled('Settings'), description: site.description, crumbs: [home, { name: 'Settings', path: paths.settings }], noindex: true };
+    default:
+      return notFound;
   }
-  if (section === 'learn') {
-    const entry = byId.get(id);
-    if (entry) return {
-      title: `${entry.name} Explained – AWS Cloud Practitioner (CLF-C02)`,
-      description: clip(`${entry.name}: ${entry.definition} ${entry.analogy}`),
-      schema: {
-        '@context': 'https://schema.org', '@type': 'LearningResource', name: `${entry.name} for AWS Cloud Practitioner`,
-        description: entry.definition, learningResourceType: 'Lesson', educationalLevel: 'Beginner', isAccessibleForFree: true,
-        teaches: entry.name, keywords: entry.keywords.join(', '), inLanguage: 'en',
-        educationalAlignment: { '@type': 'AlignmentObject', alignmentType: 'educationalSubject', targetName: `AWS Certified Cloud Practitioner CLF-C02 Task ${entry.task}` },
-      },
-    };
-  }
-  if (section === 'comparisons' && id) {
-    const lab = comparisons.find((item) => item.id === id);
-    if (lab) return { title: `${lab.title} – Differences for CLF-C02`, description: clip(`${lab.title}: when to choose each. ${lab.mnemonic}`) };
-  }
-  return { title: `Page not found – ${brand}`, description: fallback, noindex: true };
 }
 
-function upsert(selector: string, create: () => HTMLElement, attr: string, value: string) {
-  let element = document.head.querySelector<HTMLElement>(selector);
-  if (!element) { element = create(); document.head.append(element); }
-  element.setAttribute(attr, value);
+function setMeta(attr: 'name' | 'property', key: string, content: string) {
+  let element = document.head.querySelector<HTMLMetaElement>(`meta[${attr}="${key}"]`);
+  if (!element) { element = document.createElement('meta'); element.setAttribute(attr, key); document.head.append(element); }
+  element.content = content;
 }
-const tag = (name: string, attrs: Record<string, string>) => () => Object.assign(document.createElement(name), attrs);
-
-// Absolute site URL baked in at build time so prerendered pages carry the public canonical URL.
-const site = (import.meta.env.VITE_SITE_URL as string | undefined)?.replace(/\/+$/, '');
 
 export function RouteMeta() {
   const { pathname } = useLocation();
   useEffect(() => {
     const meta = metaFor(pathname);
-    const root = site ?? `${window.location.origin}${import.meta.env.BASE_URL.replace(/\/+$/, '')}`;
-    const url = pathname === '/' ? `${root}/` : `${root}${pathname.replace(/\/+$/, '')}/`;
+    const origin = site.url ?? `${window.location.origin}${import.meta.env.BASE_URL.replace(/\/+$/, '')}`;
+    const url = absolute(pathname, origin);
     document.title = meta.title;
-    upsert('meta[name="description"]', tag('meta', { name: 'description' }), 'content', meta.description);
-    upsert('meta[name="robots"]', tag('meta', { name: 'robots' }), 'content', meta.noindex ? 'noindex, follow' : 'index, follow');
-    upsert('link[rel="canonical"]', tag('link', { rel: 'canonical' }), 'href', url);
-    upsert('meta[property="og:title"]', () => { const m = document.createElement('meta'); m.setAttribute('property', 'og:title'); return m; }, 'content', meta.title);
-    upsert('meta[property="og:description"]', () => { const m = document.createElement('meta'); m.setAttribute('property', 'og:description'); return m; }, 'content', meta.description);
-    upsert('meta[property="og:url"]', () => { const m = document.createElement('meta'); m.setAttribute('property', 'og:url'); return m; }, 'content', url);
+    setMeta('name', 'description', meta.description);
+    setMeta('name', 'robots', meta.noindex ? 'noindex, follow' : 'index, follow');
+    setMeta('property', 'og:title', meta.title);
+    setMeta('property', 'og:description', meta.description);
+    setMeta('property', 'og:url', url);
+    setMeta('name', 'twitter:title', meta.title);
+    setMeta('name', 'twitter:description', meta.description);
+    let canonical = document.head.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (!canonical) { canonical = Object.assign(document.createElement('link'), { rel: 'canonical' }); document.head.append(canonical); }
+    canonical.href = url;
+    const graph = [...(meta.schema ?? [])];
+    if (meta.crumbs.length > 1) graph.push({
+      '@type': 'BreadcrumbList',
+      itemListElement: meta.crumbs.map((crumb, i) => ({ '@type': 'ListItem', position: i + 1, name: crumb.name, item: absolute(crumb.path, origin) })),
+    });
     document.getElementById('page-schema')?.remove();
-    if (meta.schema) document.head.append(Object.assign(document.createElement('script'), { id: 'page-schema', type: 'application/ld+json', text: JSON.stringify(meta.schema) }));
+    if (graph.length) document.head.append(Object.assign(document.createElement('script'), {
+      id: 'page-schema', type: 'application/ld+json', text: JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }),
+    }));
   }, [pathname]);
   return null;
 }

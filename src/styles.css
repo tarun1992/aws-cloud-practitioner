@@ -1,4 +1,4 @@
-*{box-sizing:border-box}
+﻿*{box-sizing:border-box}
 .app{--bg:#0d1627;--surface:#152137;--raised:#192940;--border:#2c3b53;--ink:#f2f5fc;--muted:#aebbd0;--accent:#ffac50;--accent-soft:#382a23;--green:#73e0b0;--blue:#85c1fa;display:grid;grid-template-columns:235px minmax(0,1fr);min-height:100vh;background:var(--bg);color:var(--ink);color-scheme:dark;font-size:.95rem}
 .app[data-theme=light]{--bg:#f4f6fb;--surface:#fff;--raised:#edf1f8;--border:#ced8e6;--ink:#14213a;--muted:#4e6078;--accent:#9d4105;--accent-soft:#fff0df;--green:#0b6745;--blue:#165b9e;color-scheme:light}
 .app.focus-mode{grid-template-columns:minmax(0,1fr)}
@@ -43,11 +43,11 @@
 .countdown svg{color:var(--accent)}.countdown small{display:block;color:var(--muted);margin-top:1px}
 .hero{display:grid;grid-template-columns:1.1fr 1fr;min-height:290px;overflow:hidden;border:1px solid #3d4660;border-radius:16px;background:radial-gradient(ellipse at 87% 45%,#29405b 0%,#1a2a43 35%,#141f34 70%);color:#f5f7ff;position:relative}
 .hero-copy{padding:clamp(18px,3vw,42px);position:relative;z-index:1}
-.hero h2{font-size:clamp(2rem,4vw,3.65rem);letter-spacing:-.055em;font-weight:840;margin:10px 0}
+.hero h2,.hero .hero-title{font-size:clamp(2rem,4vw,3.65rem);letter-spacing:-.055em;font-weight:840;margin:10px 0}
 .hero p{color:#c3d0e3;max-width:43ch;margin:0 0 16px}
 .hero-kicker{display:inline-flex;align-items:center;gap:7px;color:#ffbe72;font-size:.7rem;letter-spacing:.14em;font-weight:820}
 .hero .MuiButton-outlined{color:#fff;border-color:#8496b0;background:#17283f55}
-.hero .MuiButton-contained{color:#241304;background:#ffad57}
+.hero .MuiButton-contained,.app .hero a.MuiButton-contained.MuiButton-root{color:#241304;background:#ffad57}
 .hero-art{pointer-events:none;align-self:center;min-width:0;padding:8px 10px 0 0}.hero-art svg{display:block;width:100%;height:auto;max-height:300px}
 .metric{display:flex;gap:10px;align-items:flex-start}.metric h2{font-size:.8rem;color:var(--muted);margin-bottom:2px}.metric strong{font-size:1.55rem}.metric p{font-size:.72rem}
 .domain-card,.entry-card{display:flex;flex-direction:column;text-decoration:none;transition:background .15s,border-color .15s}
@@ -108,3 +108,25 @@
   .print-grid h2{font-size:9pt}.print-grid p{font-size:7.5pt;line-height:1.22;margin:1mm 0}
   .print-grid .entry-art{width:18px;height:18px;color:black;background:none}.print-grid .entry-art svg{width:15px;height:15px}
 }
+
+/* Multi-certification layout: breadcrumbs, exam facts, certification cards, link lists. */
+.breadcrumbs ol{display:flex;flex-wrap:wrap;gap:4px 0;list-style:none;margin:0 0 14px;padding:0;font-size:.82rem;color:var(--muted)}
+.breadcrumbs li+li::before{content:"/";padding:0 8px;color:var(--border)}
+.breadcrumbs a{color:var(--muted);text-decoration:underline;text-underline-offset:2px}
+.breadcrumbs a:hover{color:var(--ink)}
+.breadcrumbs [aria-current=page]{color:var(--ink);font-weight:650}
+.facts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:0}
+.facts div{background:var(--raised);border:1px solid var(--border);border-radius:10px;padding:10px 12px}
+.facts dt{font-size:.75rem;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.facts dd{margin:4px 0 0;font-weight:750}
+.cert-card .exam-tag{display:inline-block}
+.cert-card.planned{border-style:dashed}
+.link-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:8px 20px;margin:0;padding-left:18px}
+.link-list a{color:var(--accent)}
+.exam-mapping p{margin:0}
+.exam-mapping a{color:var(--accent)}
+.app footer p{margin:4px 0}
+.app footer a{color:var(--muted);text-decoration:underline}
+/* ".app a{color:inherit}" outranks MUI's contrast text on link-buttons; restore it per theme. */
+.app a.MuiButton-containedPrimary{color:#1c1005}
+.app[data-theme=light] a.MuiButton-containedPrimary{color:#fff}

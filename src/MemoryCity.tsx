@@ -1,8 +1,9 @@
-import { useId, useState } from 'react';
+﻿import { useId, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { byId, services } from './data/bank';
 import type { Entry } from './data/schema';
 import { Icon, PageTitle } from './ui';
+import { paths } from './paths';
 import './MemoryCity.css';
 
 type District = {
@@ -345,7 +346,7 @@ export function MemoryCity() {
           <h3 className="mc-list-heading">Services at this stop <span>{entries.length}</span></h3>
           {entries.length ? <ul className="mc-services">
             {entries.map((entry) => <li key={entry.id}>
-              <Link to={`/learn/${entry.id}`}>
+              <Link to={paths.entry(entry.id)}>
                 <span><strong>{entry.name}</strong><small>{entry.analogy}</small></span>
                 <Icon name="arrow" size={17} />
               </Link>

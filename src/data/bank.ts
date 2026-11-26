@@ -1,4 +1,4 @@
-import { appliedQuestions } from "./applied";
+﻿import { appliedQuestions } from "./applied";
 import { comparisonQuestions } from "./comparisons";
 import { concepts } from "./concepts";
 import { services } from "./services";
@@ -111,10 +111,12 @@ export function isCorrect(question: Question, selections: readonly number[]) {
   );
 }
 
-const quota: Record<Domain, number> = { 1: 12, 2: 15, 3: 17, 4: 6 };
+/** Exam-format rules for building mock forms; each certification supplies its own. */
+export type MockBlueprint = { forms: number; scored: number; unscored: number; minutes: number; quota: Record<Domain, number> };
 export type ExamItem = { question: Question; scored: boolean };
-export function makeExamForms(bank: readonly Question[]) {
-  const pools = ([1, 2, 3, 4] as const).map((domain) =>
+export function makeExamForms(bank: readonly Question[], blueprint: MockBlueprint) {
+  const domainIds = Object.keys(blueprint.quota).map(Number);
+  const pools = domainIds.map((domain) =>
     shuffled(
       bank.filter((q) => q.domain === domain && q.difficulty !== "Core"),
       350 + domain,
@@ -125,22 +127,22 @@ export function makeExamForms(bank: readonly Question[]) {
       ),
     ),
   );
-  const forms: ExamItem[][] = Array.from({ length: 4 }, () => []);
+  const forms: ExamItem[][] = Array.from({ length: blueprint.forms }, () => []);
   for (const form of forms) {
     pools.forEach((pool, i) => {
       form.push(
         ...pool
-          .splice(0, quota[(i + 1) as Domain])
+          .splice(0, blueprint.quota[domainIds[i]])
           .map((question) => ({ question, scored: true })),
       );
     });
-    if (form.length !== 50)
+    if (form.length !== blueprint.scored)
       throw new Error("Insufficient questions for scored mock blueprint.");
   }
   const reserve = shuffled(pools.flat(), 26065);
   return forms.map((form, i) => {
-    const pilot = reserve.splice(0, 15);
-    if (pilot.length !== 15)
+    const pilot = reserve.splice(0, blueprint.unscored);
+    if (pilot.length !== blueprint.unscored)
       throw new Error("Insufficient questions for unscored mock blueprint.");
     return shuffled(
       [...form, ...pilot.map((question) => ({ question, scored: false }))],
@@ -148,4 +150,3 @@ export function makeExamForms(bank: readonly Question[]) {
     );
   });
 }
-export const examForms = () => makeExamForms(questions);

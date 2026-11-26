@@ -1,7 +1,11 @@
-import { describe, expect, it } from 'vitest';
-import { byId, catalogue, examForms, isCorrect, questions, services } from './data/bank';
+﻿import { describe, expect, it } from 'vitest';
+import { certifications } from './certifications';
+import { clfC02 } from './certifications/clf-c02';
+import { byId, catalogue, isCorrect, makeExamForms, questions, services } from './data/bank';
 import { comparisons } from './data/comparisons';
-import { daysUntil, fresh, isMastered, isProgress, makeAttempt, rateCard, stats, studyOrder, weaknesses } from './progress';
+import {
+  daysUntil, freshCert, freshStore, isMastered, makeAttempt, mergeInto, rateCard, readProgress, stats, studyOrder, viewOf, weaknesses,
+} from './progress';
 
 describe('content and mock blueprint', () => {
   it('covers the 19 task statements, all listed services, and at least 300 unique practice questions', () => {
@@ -30,7 +34,7 @@ describe('content and mock blueprint', () => {
     }
   });
   it('has four disjoint 65-item mocks with weighted scored questions', () => {
-    const forms = examForms();
+    const forms = makeExamForms(clfC02.questions, clfC02.mock);
     expect(forms).toHaveLength(4);
     expect(new Set(forms.flat().map((item) => item.question.id)).size).toBe(260);
     for (const form of forms) {
@@ -48,13 +52,37 @@ describe('content and mock blueprint', () => {
   });
 });
 
+describe('certification configs', () => {
+  it('weights domains to 100%, fills the mock quota, and only references real lessons', () => {
+    for (const cert of certifications) {
+      expect(cert.domains.reduce((sum, d) => sum + d.weight, 0), cert.id).toBe(100);
+      expect(Object.values(cert.mock.quota).reduce((a, b) => a + b, 0), cert.id).toBe(cert.mock.scored);
+      expect(Object.values(cert.cheatSheetTopics).flat().filter((id) => !byId.has(id)), cert.id).toEqual([]);
+    }
+  });
+});
+
 describe('progress and revision', () => {
   it('returns a calendar countdown and rejects malformed backups', () => {
     expect(daysUntil('2026-11-30', new Date(2026, 10, 26, 19))).toBe(4);
-    expect(isProgress(fresh())).toBe(true);
-    expect(isProgress({ ...fresh(), examDate: '2026-02-31' })).toBe(false);
-    expect(isProgress({ ...fresh(), session: { form: 9, index: 0, endsAt: 0, answers: {}, flags: [] } })).toBe(false);
-    expect(isProgress({ ...fresh(), cards: { s3: { rating: 'invented', level: 4, due: 0 } } })).toBe(false);
+    const valid = { ...freshStore(), certs: { [clfC02.id]: freshCert() } };
+    expect(readProgress(valid)).toEqual(valid);
+    expect(readProgress({ ...valid, certs: { [clfC02.id]: { ...freshCert(), examDate: '2026-02-31' } } })).toBeNull();
+    expect(readProgress({ ...valid, certs: { [clfC02.id]: { ...freshCert(), session: { form: 9, index: 0, endsAt: 0, answers: {}, flags: [] } } } })).toBeNull();
+    expect(readProgress({ ...valid, cards: { s3: { rating: 'invented', level: 4, due: 0 } } })).toBeNull();
+  });
+  it('upgrades single-exam v1 progress into the CLF-C02 record and keeps shared learning', () => {
+    const { theme, focus, bookmarks, cards } = freshStore();
+    const v1 = { version: 1, theme, focus, studied: ['s3'], bookmarks, cards, examDate: '2026-12-01', dailyMinutes: 60, attempts: [], mocks: [], session: null };
+    expect(readProgress(v1)).toEqual({ version: 2, theme, focus, studied: ['s3'], bookmarks, cards: { ...cards },
+      certs: { [clfC02.id]: { examDate: '2026-12-01', dailyMinutes: 60, attempts: [], mocks: [], session: null } } });
+  });
+  it('keeps exam progress separate per certification while sharing studied lessons', () => {
+    const view = viewOf(freshStore(), 'clf-c02');
+    const stored = mergeInto(freshStore(), 'clf-c02', { ...view, studied: ['ec2'], examDate: '2027-01-15' });
+    expect(viewOf(stored, 'clf-c02').examDate).toBe('2027-01-15');
+    expect(viewOf(stored, 'future-exam').studied).toEqual(['ec2']);
+    expect(viewOf(stored, 'future-exam').examDate).not.toBe('2027-01-15');
   });
   it('prioritizes failed recalls and caps mastered-card intervals near the exam', () => {
     const now = new Date(2026, 10, 29, 12).getTime();
@@ -71,7 +99,7 @@ describe('progress and revision', () => {
     const question = questions.find((q) => q.domain === 2)!;
     const miss = makeAttempt(question, false, 'practice', 1);
     const hit = makeAttempt(question, true, 'practice', 2);
-    expect(studyOrder([]).slice(0, 2).map((d) => d.id)).toEqual([3, 2]);
+    expect(studyOrder([], clfC02.domains).slice(0, 2).map((d) => d.id)).toEqual([3, 2]);
     expect(weaknesses([miss])[0].misses).toBe(1);
     expect(weaknesses([miss, hit])).toEqual([]);
     expect(stats([miss, hit, hit])).toMatchObject({ correct: 2, count: 3, streak: 2, xp: 10 });

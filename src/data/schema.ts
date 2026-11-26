@@ -1,15 +1,7 @@
-export type Domain = 1 | 2 | 3 | 4;
-export type Task = `${Domain}.${number}`;
-
-export const domains = [
-  { id: 1, title: 'Cloud Concepts', weight: 24, glyph: 'cloud' },
-  { id: 2, title: 'Security & Compliance', weight: 30, glyph: 'shield' },
-  { id: 3, title: 'Technology & Services', weight: 34, glyph: 'stack' },
-  { id: 4, title: 'Billing, Pricing & Support', weight: 12, glyph: 'chart' },
-] as const;
-
-export const guide = 'https://docs.aws.amazon.com/aws-certification/latest/cloud-practitioner-02/';
-export const taskSource = (task: Task) => `${guide}cloud-practitioner-02-domain${task[0]}.html#cloud-practitioner-02-task${task}`;
+// Content is authored against a certification's task outline ("<domain>.<task>"); the outline itself
+// (domain titles, weights, guide URLs) lives in src/certifications so new exams need no schema change.
+export type Domain = number;
+export type Task = `${number}.${number}`;
 
 export function entries(rows: string, category: string, task: Task, kind: 'service' | 'concept') {
   return rows.trim().split('\n').map((line) => {
@@ -20,7 +12,7 @@ export function entries(rows: string, category: string, task: Task, kind: 'servi
     return {
       id, name, expansion, definition, detail, analogy, mnemonic, scenario, keywords: keywords.split(',').map((k) => k.trim()),
       avoid, similar: similar.split(',').map((s) => s.trim()), url: doc.startsWith('https://') ? doc : `https://aws.amazon.com/${doc}/`,
-      task, kind, category, domain: Number(task[0]) as Domain,
+      task, kind, category, domain: Number(task.split('.')[0]) as Domain,
     };
   });
 }
@@ -51,7 +43,7 @@ export function authored(prefix: string, rows: string) {
     const correct = answers.flatMap((answer, i) => answer.startsWith('+') ? [i] : []);
     if (!correct.length || options.length < (correct.length > 1 ? 5 : 4)) throw new Error(`Invalid options: ${prefix}-${index + 1}`);
     return {
-      id: `${prefix}-${index + 1}`, task: task as Task, domain: Number(task[0]) as Domain, topic,
+      id: `${prefix}-${index + 1}`, task: task as Task, domain: Number(task.split('.')[0]) as Domain, topic,
       difficulty: difficulty === 'Advanced' ? 'Advanced' : difficulty === 'Core' ? 'Core' : 'Applied',
       related: related.split(',').filter(Boolean), prompt, options, correct, clues: clues.split(','), mnemonic,
     };
