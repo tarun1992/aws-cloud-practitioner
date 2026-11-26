@@ -1,0 +1,62 @@
+// Crawls the built app and writes static HTML per route so search engines get real content (HTTP 200),
+// then generates sitemap.xml and robots.txt. Run after `vite build` with the same BASE_PATH.
+import { copyFile, mkdir, writeFile } from 'node:fs/promises';
+import { dirname, join } from 'node:path';
+import { preview } from 'vite';
+import { chromium } from '@playwright/test';
+
+const dist = 'dist';
+const base = process.env.BASE_PATH ?? '/';
+const site = (process.env.VITE_SITE_URL ?? 'http://localhost').replace(/\/+$/, '');
+const port = 4180;
+const skip = new Set(['/settings', '/weak']);
+
+// Keep the untouched SPA shell as GitHub Pages' fallback for any route not prerendered.
+await copyFile(join(dist, 'index.html'), join(dist, '404.html'));
+
+const server = await preview({ base, preview: { port, strictPort: true, host: '127.0.0.1' } });
+const origin = `http://127.0.0.1:${port}`;
+const browser = await chromium.launch();
+const context = await browser.newContext({ serviceWorkers: 'block' });
+const page = await context.newPage();
+
+const routes = [];
+const seen = new Set(['/']);
+const queue = ['/'];
+try {
+  while (queue.length) {
+    const route = queue.shift();
+    await page.goto(`${origin}${base}${route.slice(1)}`, { waitUntil: 'networkidle' });
+    await page.waitForSelector('main h1, main h2', { timeout: 15000 });
+    const links = await page.$$eval('a[href]', (anchors) => anchors.map((a) => a.getAttribute('href')));
+    for (const href of links) {
+      if (!href?.startsWith(base)) continue;
+      const path = `/${href.slice(base.length)}`.split(/[?#]/)[0].replace(/\/+$/, '') || '/';
+      if (/\.[a-z0-9]+$/i.test(path) || seen.has(path)) continue;
+      seen.add(path);
+      queue.push(path);
+    }
+    const notFound = await page.locator('main').getByText('does not exist').count();
+    if (notFound || skip.has(route)) continue;
+    // Emotion injects rules via CSSOM, so its <style> tags serialize empty; drop them and let the client re-inject.
+    await page.evaluate(() => document.querySelectorAll('style[data-emotion]').forEach((node) => node.remove()));
+    const html = `<!doctype html>\n${await page.evaluate(() => document.documentElement.outerHTML)}`;
+    const file = route === '/' ? join(dist, 'index.html') : join(dist, route.slice(1), 'index.html');
+    await mkdir(dirname(file), { recursive: true });
+    await writeFile(file, html);
+    routes.push(route);
+  }
+} finally {
+  await browser.close();
+  await new Promise((resolve) => server.httpServer.close(resolve));
+}
+
+const today = new Date().toISOString().slice(0, 10);
+const url = (route) => `${site}${route === '/' ? '/' : `${route}/`}`;
+await writeFile(join(dist, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+${routes.sort().map((route) => `  <url><loc>${url(route)}</loc><lastmod>${today}</lastmod><priority>${route === '/' ? '1.0' : route.startsWith('/learn/') ? '0.8' : '0.6'}</priority></url>`).join('\n')}
+</urlset>
+`);
+await writeFile(join(dist, 'robots.txt'), `User-agent: *\nAllow: /\n\nSitemap: ${site}/sitemap.xml\n`);
+console.log(`Prerendered ${routes.length} pages; sitemap at ${site}/sitemap.xml`);
